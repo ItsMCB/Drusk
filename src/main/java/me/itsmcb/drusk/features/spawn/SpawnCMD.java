@@ -16,6 +16,7 @@ public class SpawnCMD extends CustomCommand {
         super("spawn","Set or visit the initial area on the server.","");
         this.instance = instance;
         registerSubCommand(new SpawnSetSCmd(instance));
+        registerSubCommand(new SpawnPreviewSCmd(instance));
     }
 
     @Override

@@ -16,6 +16,7 @@ public class ColorsCmd extends CustomCommand {
     public ColorsCmd() {
         super("colors", "View color and formatting codes", "drusk.colors");
         registerSubCommand(new ColorViewSCmd());
+        registerSubCommand(new GetTranslationSCmd());
     }
 
     @Override
@@ -25,7 +26,8 @@ public class ColorsCmd extends CustomCommand {
             sender.sendMessage(ColorViewSCmd.getColorExamplesMsg());
         }
         String input = cmdHelper.getStringOfArgsAfterIndex(-1);
-        sender.sendMessage(ChatUtils.getColorizer().deserialize(input).hoverEvent(Component.text(input)));
+        ChatUtils.splitText(input).forEach(sender::sendMessage);
+        //sender.sendMessage(ChatUtils.getColorizer().deserialize(input).hoverEvent(Component.text(input)));
     }
 
 }

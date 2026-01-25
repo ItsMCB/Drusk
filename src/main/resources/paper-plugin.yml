@@ -1,0 +1,29 @@
+name: Drusk
+version: '${version}'
+main: me.itsmcb.drusk.Drusk
+api-version: '1.21.11'
+loader: me.itsmcb.drusk.DruskLoader
+
+description: Small but desirable features that are configurable and aimed at benefiting a variety of server setups
+authors:
+  - ItsMCB
+website: https://github.com/ItsMCB/Drusk
+
+dependencies:
+  server:
+    VexelCore:
+      required: true
+      load: BEFORE
+      join-classpath: true
+    Citizens:
+      required: false
+      load: BEFORE
+      join-classpath: false
+    CoreProtect:
+      required: false
+      load: BEFORE
+      join-classpath: false
+    PlaceholderAPI:
+      required: true
+      load: BEFORE
+      join-classpath: true

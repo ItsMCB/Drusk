@@ -37,8 +37,8 @@ dependencies {
     implementation(platform("com.intellectualsites.bom:bom-1.18.x:1.20")) // FAWE
     compileOnly("com.fastasyncworldedit:FastAsyncWorldEdit-Core") // FAWE
     compileOnly("com.fastasyncworldedit:FastAsyncWorldEdit-Bukkit") // FAWE
-    compileOnly files('/home/martin/GitHub/VexelCore/bukkit/build/libs/VexelCore-Bukkit-1.0.1-SNAPSHOT.jar') // VexelCore
-    compileOnly files('/home/martin/GitHub/Voyage/build/libs/Voyage-1.0-SNAPSHOT.jar') // Voyage
+    compileOnly files('/home/martin/Repos/VexelCore/bukkit/build/libs/VexelCore-Bukkit-1.0.1-SNAPSHOT.jar') // VexelCore
+    compileOnly files('/home/martin/Repos/Voyage/build/libs/Voyage-1.0-SNAPSHOT.jar') // Voyage
     implementation 'com.fasterxml.jackson.core:jackson-core:2.18.2' // Jackson
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2' // Jackson
     implementation 'com.fasterxml.jackson.core:jackson-annotations:2.18.2' // Jackson

@@ -1,46 +1,53 @@
 package me.itsmcb.drusk.features.status;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskSenderSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import me.itsmcb.vexelcore.common.api.text.Icon;
 import me.itsmcb.vexelcore.common.api.utils.FileUtils;
-import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.util.List;
 
-public class StorageSCmd extends CustomCommand {
+public class StorageSCmd extends DruskSenderSubCommand {
 
-    private Drusk instance;
-
-    public StorageSCmd(Drusk instance) {
-        super("storage","View the disk utilization of the server","drusk.admin");
-        this.instance = instance;
+    public StorageSCmd(@NotNull DruskContext context) {
+        super(context, "storage", "View the disk utilization of the server", "drusk.admin");
     }
 
     @Override
-    public List<String> getCompletions(CommandSender sender) {
-        return BukkitUtils.getOnlinePlayerNames();
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull CommandSender sender) {
         File serverFolder = Bukkit.getServer().getPluginsFolder().getAbsoluteFile().getParentFile().getAbsoluteFile();
-        new BukkitMsgBuilder("&8&m     &7&m     &8&m     &7&m     &r&8[ &3Storage &8]&7&m     &8&m     &7&m     &8&m     ").hover("&7Path: &3"+serverFolder.getAbsolutePath()).send(player);
-        new BukkitMsgBuilder("&8╔ &l&3Server Folder").send(player);
-        new BukkitMsgBuilder("&8╠═ &7Root: &3" + FileUtils.getRecursiveFileSizeFormatted(serverFolder))
-                .hover("&9"+Icon.TRIANGLE_POINTING_RIGHT+" &7Click to copy path\n"+serverFolder.getAbsolutePath())
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,serverFolder.getAbsolutePath())
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Plugins: &3" + FileUtils.getRecursiveFileSizeFormatted(Bukkit.getServer().getPluginsFolder())).send(player);
-        new BukkitMsgBuilder("&8║").send(player);
-        new BukkitMsgBuilder("&8╠ &l&3System").send(player);
-        new BukkitMsgBuilder("&8╠═ &7Available Disk Space: &3" + FileUtils.getRecursiveFileSizeFormatted(FileUtils.getDiskAvailableBytes())).send(player);
-        new BukkitMsgBuilder("&8╠═ &7Total Disk Space: &3" + FileUtils.getRecursiveFileSizeFormatted(FileUtils.getDiskTotalBytes())).send(player);
+        String rootPath = serverFolder.getAbsolutePath();
+        String escapedPath = TextUtils.escapeSingleQuotes(rootPath);
+
+        TextUtils.send(sender,
+                "<hover:show_text:'<gray>Path: <dark_aqua><path></dark_aqua></gray>'><dark_gray><st>     </st> <gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray>[ <dark_aqua>Storage</dark_aqua> ]<gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray> <st>     </st></dark_gray></hover>",
+                Placeholder.unparsed("path", rootPath));
+        TextUtils.send(sender, "<dark_gray>╔ <dark_aqua><bold>Server Folder</bold></dark_aqua></dark_gray>");
+        TextUtils.send(sender,
+                "<dark_gray>╠═ <gray>Root: <click:copy_to_clipboard:'" + escapedPath + "'><hover:show_text:'<blue>" + Icon.TRIANGLE_POINTING_RIGHT + "</blue> <gray>Click to copy path\n<path></gray>'><dark_aqua><size></dark_aqua></hover></click></gray></dark_gray>",
+                Placeholder.unparsed("path", rootPath),
+                Placeholder.unparsed("size", FileUtils.getRecursiveFileSizeFormatted(serverFolder)));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Plugins: <dark_aqua><size></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("size", FileUtils.getRecursiveFileSizeFormatted(Bukkit.getServer().getPluginsFolder())));
+        TextUtils.send(sender, "<dark_gray>║</dark_gray>");
+        TextUtils.send(sender, "<dark_gray>╠ <dark_aqua><bold>System</bold></dark_aqua></dark_gray>");
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Available Disk Space: <dark_aqua><size></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("size", FileUtils.getRecursiveFileSizeFormatted(FileUtils.getDiskAvailableBytes())));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Total Disk Space: <dark_aqua><size></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("size", FileUtils.getRecursiveFileSizeFormatted(FileUtils.getDiskTotalBytes())));
     }
 }

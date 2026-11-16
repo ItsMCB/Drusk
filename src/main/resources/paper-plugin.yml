@@ -1,7 +1,7 @@
 name: Drusk
 version: '${version}'
 main: me.itsmcb.drusk.Drusk
-api-version: '1.21.11'
+api-version: '26.3'
 loader: me.itsmcb.drusk.DruskLoader
 
 description: Small but desirable features that are configurable and aimed at benefiting a variety of server setups
@@ -15,6 +15,14 @@ dependencies:
       required: true
       load: BEFORE
       join-classpath: true
+    Voyage:
+      required: false
+      load: BEFORE
+      join-classpath: true
+    FancyNpcs:
+      required: false
+      load: BEFORE
+      join-classpath: true
     Citizens:
       required: false
       load: BEFORE
@@ -24,6 +32,92 @@ dependencies:
       load: BEFORE
       join-classpath: false
     PlaceholderAPI:
-      required: true
+      required: false
       load: BEFORE
       join-classpath: true
+
+permissions:
+  drusk.admin:
+    description: Grants administrative Drusk access.
+    default: op
+  drusk.mod:
+    description: Receives moderation notifications for private messages.
+    default: op
+  drusk.character:
+    description: Allows using character and nickname commands.
+    default: true
+  drusk.character.color:
+    description: Allows using color codes in nicknames.
+    default: op
+  drusk.character.others:
+    description: Allows changing another player's nickname.
+    default: op
+  drusk.character.skin:
+    description: Allows changing skins via the /char editor.
+    default: op
+  drusk.whattobuild:
+    description: Allows generating random build ideas.
+    default: true
+  drusk.firework:
+    description: Allows using the firework creator and saves menu.
+    default: true
+  drusk.flyspeed:
+    description: Allows adjusting flight speed.
+    default: op
+  drusk.smite:
+    description: Allows summoning lightning effects on players.
+    default: op
+  drusk.gamemode:
+    description: Grants access to /gamemode.
+    default: op
+  drusk.item.edit:
+    description: Allows inspecting and editing held items.
+    default: op
+  drusk.msg:
+    description: Allows sending private messages.
+    default: true
+  drusk.msg.notify:
+    description: Plays notification sounds for chat and player joins.
+    default: true
+  drusk.skin:
+    description: Allows changing and copying skins.
+    default: op
+  drusk.skin.save:
+    description: Allows saving skins to costumes.yml.
+    default: op
+  drusk.spawn.set:
+    description: Allows setting and previewing server spawn locations.
+    default: op
+  drusk.specialitems:
+    description: Allows obtaining special items.
+    default: op
+  drusk.back:
+    description: Allows teleporting back to previous locations.
+    default: true
+  drusk.top:
+    description: Allows teleporting to the highest solid block.
+    default: op
+  drusk.top.others:
+    description: Allows teleporting other players to the highest solid block.
+    default: op
+  drusk.tphere:
+    description: Allows teleporting another player to you.
+    default: op
+  drusk.tp.m:
+    description: Allows centering on the current block with directional alignment.
+    default: true
+  drusk.tpto:
+    description: Allows requesting or teleporting to other players.
+    default: true
+  drusk.book.open:
+    description: Allows opening virtual text books.
+    default: true
+  drusk.colors:
+    description: Allows viewing color codes and translations.
+    default: true
+  drusk.editor.armorstand:
+    description: Allows opening the armor stand editor while crouching.
+    default: op
+  drusk.wm:
+    description: Allows opening the WorldEdit menu.
+    default: op

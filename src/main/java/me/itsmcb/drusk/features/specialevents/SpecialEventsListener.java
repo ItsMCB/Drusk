@@ -1,15 +1,14 @@
 package me.itsmcb.drusk.features.specialevents;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import me.itsmcb.drusk.Drusk;
 import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.PluginUtils;
+import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.title.Title;
-import org.bukkit.Location;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -22,7 +21,7 @@ import java.time.Duration;
 
 public class SpecialEventsListener implements Listener {
 
-    private Drusk instance;
+    private final Drusk instance;
 
     public SpecialEventsListener(Drusk instance) {
         this.instance = instance;
@@ -31,104 +30,104 @@ public class SpecialEventsListener implements Listener {
     @EventHandler
     public void Join(PlayerJoinEvent event) {
         Player ep = event.getPlayer();
+        boolean isFirstJoin = !ep.hasPlayedBefore();
+
+        // Spawn teleport runs whenever spawn.enabled is true, independent of join messages/titles
+        if (instance.getMainConfig().get().getBoolean("spawn.enabled", false)) {
+            boolean shouldTeleport = isFirstJoin
+                    ? instance.getMainConfig().get().getBoolean("events.join.spawn-teleport.on-first-join", true)
+                    : instance.getMainConfig().get().getBoolean("events.join.spawn-teleport.on-join", true);
+            if (shouldTeleport) {
+                // Delay slightly so Voyage's async login profile restore does not overwrite the spawn teleport
+                Bukkit.getScheduler().runTaskLater(instance, () -> {
+                    if (ep.isOnline()) {
+                        instance.getContext().getSpawnService().teleportToSpawn(ep, isFirstJoin, true, false, null);
+                    }
+                }, 5L);
+            }
+        }
+
         if (!instance.getMainConfig().get().getBoolean("events.join.enabled")) {
             return;
         }
         BukkitMsgBuilder msg;
         String text = instance.getMainConfig().get().getString("events.join.message");
-        if (!ep.hasPlayedBefore()) {
+        if (isFirstJoin) {
             text = instance.getMainConfig().get().getString("events.join.first-join-message");
-            msg = new BukkitMsgBuilder(
-                    PluginUtils.pluginIsLoaded("PlaceholderAPI") ? PlaceholderAPI.setPlaceholders(ep, text) : text
-            ).hover("&7Click to send first join welcome message").clickEvent(ClickEvent.Action.RUN_COMMAND,"/say Welcome, "+ep.getName());
-            teleportToFirstJoin(ep);
+            msg = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(ep, text))
+                    .hover("&7Click to send first join welcome message")
+                    .clickEvent(ClickEvent.Action.RUN_COMMAND, "/say Welcome, " + ep.getName());
         } else {
-            msg = new BukkitMsgBuilder(
-                    PluginUtils.pluginIsLoaded("PlaceholderAPI") ? PlaceholderAPI.setPlaceholders(ep, text) : text
-            ).hover("&7Click to send welcome back message").clickEvent(ClickEvent.Action.RUN_COMMAND,"/say wb "+ep.getName());
-            teleportToSpawn(ep);
+            msg = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(ep, text))
+                    .hover("&7Click to send welcome back message")
+                    .clickEvent(ClickEvent.Action.RUN_COMMAND, "/say wb " + ep.getName());
         }
         event.joinMessage(null);
-        msg.sendAllExcept(ep);
-        msg.hover("&7Click to say \"hi\"").clickEvent(ClickEvent.Action.RUN_COMMAND,"/say hi").sendOnly(ep);
+        if (text != null && !text.isBlank()) {
+            msg.sendAllExcept(ep);
+            msg.hover("&7Click to say \"hi\"").clickEvent(ClickEvent.Action.RUN_COMMAND, "/say hi").sendOnly(ep);
+        }
 
         // Title and sound
-        if (instance.getMainConfig().get().getBoolean("events.join.enabled")) {
-            // Title
-            // TODO when title is blank don't send a message
-            TextComponent titleMessage = new BukkitMsgBuilder(instance.getMainConfig().get().getString("events.join.title.title-message")).get();
-            TextComponent subtitleMessage = new BukkitMsgBuilder(instance.getMainConfig().get().getString("events.join.title.subtitle-message")).get();
+        String rawTitle = instance.getMainConfig().get().getString("events.join.title.title-message");
+        String rawSubtitle = instance.getMainConfig().get().getString("events.join.title.subtitle-message");
+        if ((rawTitle != null && !rawTitle.isBlank()) || (rawSubtitle != null && !rawSubtitle.isBlank())) {
+            TextComponent titleMessage = new BukkitMsgBuilder(rawTitle == null ? "" : rawTitle).get();
+            TextComponent subtitleMessage = new BukkitMsgBuilder(rawSubtitle == null ? "" : rawSubtitle).get();
             Duration fadeIn = Duration.ofSeconds(instance.getMainConfig().get().getInt("events.join.title.fade-in"));
             Duration stay = Duration.ofSeconds(instance.getMainConfig().get().getInt("events.join.title.stay"));
             Duration fadeOut = Duration.ofSeconds(instance.getMainConfig().get().getInt("events.join.title.fade-out"));
             Title title = Title.title(titleMessage, subtitleMessage, Title.Times.times(fadeIn, stay, fadeOut));
             ep.showTitle(title);
-
-
-            // Play sound
-            // TODO make configurable
-            Sound sound = Sound.sound(Key.key("block.note_block.bit"), Sound.Source.MASTER, 1f, 1f);
-            ep.playSound(sound);
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    Sound sound = Sound.sound(Key.key("block.note_block.bit"), Sound.Source.MASTER, 1f, 0.1f);
-                    ep.playSound(sound);
-                }
-            }.runTaskLater(instance, 20L);
         }
 
+        // Play sound
+        // TODO make configurable
+        Sound sound = Sound.sound(Key.key("block.note_block.bit"), Sound.Source.MASTER, 1f, 1f);
+        ep.playSound(sound);
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (ep.isOnline()) {
+                    Sound endSound = Sound.sound(Key.key("block.note_block.bit"), Sound.Source.MASTER, 1f, 0.1f);
+                    ep.playSound(endSound);
+                }
+            }
+        }.runTaskLater(instance, 20L);
     }
 
     @EventHandler
     public void Leave(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        TextComponent message = getMessage("leave","message", player);
+        TextComponent message = getMessage("leave", "message", player);
         if (message != null) {
             event.quitMessage(message);
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void Death(PlayerDeathEvent event) {
         Player player = event.getPlayer();
-        if (!event.isCancelled() && instance.getMainConfig().get().getBoolean("events.death.enabled")) {
-            // TODO blank string don't send
+        if (instance.getMainConfig().get().getBoolean("events.death.enabled")) {
             String message = instance.getMainConfig().get().getString("events.death.message");
-            event.deathMessage(new BukkitMsgBuilder(
-                    PluginUtils.pluginIsLoaded("PlaceholderAPI") ? PlaceholderAPI.setPlaceholders(player, message) : message
-            ).get());
+            if (message == null || message.isBlank()) {
+                return;
+            }
+            event.deathMessage(new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, message)).get());
         }
     }
+
     private TextComponent getMessage(String type, String msg, Player player) {
         // Check if component is enabled
-        if (instance.getMainConfig().get().getBoolean("events."+type+".enabled")) {
+        if (instance.getMainConfig().get().getBoolean("events." + type + ".enabled")) {
             // Return message
-            String message = instance.getMainConfig().get().getString("events."+type+"."+msg);
-            return new BukkitMsgBuilder(
-                    PluginUtils.pluginIsLoaded("PlaceholderAPI") ? PlaceholderAPI.setPlaceholders(player, message) : message
-            ).get();
+            String message = instance.getMainConfig().get().getString("events." + type + "." + msg);
+            if (message == null || message.isBlank()) {
+                return null;
+            }
+            return new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, message)).get();
         }
         // Return null if there is no new message to get
         return null;
-    }
-
-    private void teleportToSpawn(Player player) {
-        try {
-            Location spawn = (Location) instance.getMainConfig().get().get("spawn.location", Location.class);
-            player.teleport(spawn);
-        } catch (Exception e) {
-            System.out.println("WARNING: Spawn location not set! Can't teleport player to spawn because of this issue.");
-        }
-    }
-
-    private void teleportToFirstJoin(Player player) {
-        try {
-            Location spawn = (Location) instance.getMainConfig().get().get("spawn.first-join-location", Location.class);
-            player.teleport(spawn);
-        } catch (Exception e) {
-            System.out.println("WARNING: Spawn location for first join not set! Teleporting player to regular spawn...");
-            teleportToSpawn(player);
-        }
     }
 }

@@ -1,97 +1,111 @@
 package me.itsmcb.drusk;
 
 import libs.dev.dejvokep.boostedyaml.spigot.SpigotSerializer;
+import me.itsmcb.drusk.core.service.BackService;
+import me.itsmcb.drusk.core.service.CharacterService;
+import me.itsmcb.drusk.core.service.FireworkService;
+import me.itsmcb.drusk.core.service.NicknameService;
+import me.itsmcb.drusk.core.service.SpawnService;
+import me.itsmcb.drusk.core.service.TextService;
 import me.itsmcb.drusk.features.character.Character;
-import me.itsmcb.drusk.features.character.CharacterFeat;
+import me.itsmcb.drusk.features.character.CharacterCmd;
+import me.itsmcb.drusk.features.character.CharacterListener;
 import me.itsmcb.drusk.features.character.CharacterSkin;
-import me.itsmcb.drusk.features.creative.CreativeFeat;
-import me.itsmcb.drusk.features.drusk.DruskCMDFeature;
+import me.itsmcb.drusk.features.creative.WhatToBuildCmd;
+import me.itsmcb.drusk.features.drusk.DruskCMD;
 import me.itsmcb.drusk.features.firework.CustomFirework;
-import me.itsmcb.drusk.features.firework.FireworkFeat;
-import me.itsmcb.drusk.features.flyspeed.FlySpeedFeat;
-import me.itsmcb.drusk.features.fun.FunFeat;
-import me.itsmcb.drusk.features.gamemode.GamemodeFeat;
-import me.itsmcb.drusk.features.hooked.bungeecord.connect.ConnectFeature;
-import me.itsmcb.drusk.features.inventory.InventoryFeat;
-import me.itsmcb.drusk.features.item.ItemFeat;
+import me.itsmcb.drusk.features.firework.FireworkCmd;
+import me.itsmcb.drusk.features.flyspeed.FlySpeedCmd;
+import me.itsmcb.drusk.features.fun.SmiteCmd;
+import me.itsmcb.drusk.features.gamemode.GamemodeCmd;
+import me.itsmcb.drusk.features.gamemode.GamemodeShortcutCmd;
+import me.itsmcb.drusk.features.hooked.bungeecord.connect.ConnectCMD;
+import me.itsmcb.drusk.features.inventory.InventoryCmd;
+import me.itsmcb.drusk.features.item.ItemCmd;
 import me.itsmcb.drusk.features.logger.LoggerFeat;
 import me.itsmcb.drusk.features.nickname.Nickname;
-import me.itsmcb.drusk.features.nickname.NicknameFeat;
-import me.itsmcb.drusk.features.notify.NotifyFeat;
+import me.itsmcb.drusk.features.nickname.NicknameCmd;
+import me.itsmcb.drusk.features.notify.NotifySounds;
 import me.itsmcb.drusk.features.skin.DruskCostume;
-import me.itsmcb.drusk.features.skin.SkinFeature;
-import me.itsmcb.drusk.features.spawn.SpawnFeature;
-import me.itsmcb.drusk.features.specialevents.SpecialEventsFeature;
+import me.itsmcb.drusk.features.skin.SkinCMD;
+import me.itsmcb.drusk.features.spawn.SpawnCMD;
+import me.itsmcb.drusk.features.specialevents.SpecialEventsListener;
+import me.itsmcb.drusk.features.specialitems.SpecialItemsCmd;
 import me.itsmcb.drusk.features.specialitems.SpecialItemsFeat;
-import me.itsmcb.drusk.features.status.StatusFeature;
+import me.itsmcb.drusk.features.status.StatusCMD;
 import me.itsmcb.drusk.features.tab.TabFeat;
-import me.itsmcb.drusk.features.talk.MsgFeat;
+import me.itsmcb.drusk.features.talk.MsgCmd;
+import me.itsmcb.drusk.features.talk.SayCmd;
+import me.itsmcb.drusk.features.teleport.BackCmd;
 import me.itsmcb.drusk.features.teleport.TeleportFeat;
 import me.itsmcb.drusk.features.teleport.TeleportRequestManager;
-import me.itsmcb.drusk.features.text.TextFeat;
+import me.itsmcb.drusk.features.teleport.TopCmd;
+import me.itsmcb.drusk.features.teleport.TpHereCmd;
+import me.itsmcb.drusk.features.teleport.TpmCmd;
+import me.itsmcb.drusk.features.teleport.tpto.TpToCmd;
+import me.itsmcb.drusk.features.text.OpenTextCmd;
+import me.itsmcb.drusk.features.tools.ColorsCmd;
+import me.itsmcb.drusk.features.tools.CreateCenteredNPCToolCMD;
 import me.itsmcb.drusk.features.tools.ToolsFeature;
-import me.itsmcb.drusk.features.weext.WorldEditExtensionsFeat;
+import me.itsmcb.drusk.features.weext.PosCmd;
+import me.itsmcb.drusk.features.weext.WCmd;
+import me.itsmcb.drusk.features.weext.WorldEditMenuCmd;
 import me.itsmcb.drusk.hooks.PAPI;
+import me.itsmcb.vexelcore.bukkit.BukkitFeature;
+import me.itsmcb.vexelcore.bukkit.VexelCoreBukkitAPI;
+import me.itsmcb.vexelcore.bukkit.api.config.BukkitLocation;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandRegistry;
 import me.itsmcb.vexelcore.bukkit.api.managers.BukkitFeatureManager;
-import me.itsmcb.vexelcore.bukkit.api.managers.CacheManager;
-import me.itsmcb.vexelcore.bukkit.api.managers.OldLocalizationManager;
 import me.itsmcb.vexelcore.bukkit.api.managers.PermissionManager;
-import me.itsmcb.vexelcore.bukkit.api.menuv2.MenuV2Manager;
+import me.itsmcb.vexelcore.bukkit.api.menu.MenuManager;
 import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
+import me.itsmcb.vexelcore.bukkit.api.utils.PluginUtils;
 import me.itsmcb.vexelcore.common.api.config.BoostedConfig;
-import org.bukkit.Location;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.configuration.serialization.ConfigurationSerialization;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.UUID;
 
 public final class Drusk extends JavaPlugin {
 
     private Drusk instance;
+    private DruskContext context;
     private BukkitFeatureManager bukkitFeatureManager;
-    private OldLocalizationManager localizationManager;
     private PermissionManager permissionManager;
 
     private BoostedConfig mainConfig;
-
-    private ArrayList<String> texts = new ArrayList<>();
-
     private BoostedConfig costumes;
-
     private BoostedConfig fireworks;
-
     private BoostedConfig characters;
 
-    private MenuV2Manager menuManager;
+    private TeleportRequestManager teleportRequestManager;
+    private NicknameService nicknameService;
+    private CharacterService characterService;
+    private TextService textService;
+    private BackService backService;
+    private FireworkService fireworkService;
+    private SpawnService spawnService;
 
-    public MenuV2Manager getMenuManager() {
-        return menuManager;
+    public DruskContext getContext() {
+        return context;
     }
 
-    private CacheManager cacheManager;
-
-    public CacheManager getCacheManager() {
-        return cacheManager;
+    public MenuManager getMenuManager() {
+        return VexelCoreBukkitAPI.getMenuManager();
     }
 
     public BukkitFeatureManager getBukkitFeatureManager() {
         return bukkitFeatureManager;
     }
-    public OldLocalizationManager getLocalizationManager() {
-        return localizationManager;
+
+    public PermissionManager getPermissionManager() {
+        return permissionManager;
     }
-    public PermissionManager getPermissionManager() { return permissionManager; }
 
     public BoostedConfig getMainConfig() {
         return mainConfig;
-    }
-
-    public ArrayList<String> getTexts() {
-        return texts;
     }
 
     public BoostedConfig getCostumes() {
@@ -106,44 +120,37 @@ public final class Drusk extends JavaPlugin {
         return characters;
     }
 
-    private File textsFile = Path.of(getDataFolder() + File.separator + "texts").toFile();
-
-   TeleportRequestManager teleportRequestManager;
-
     public TeleportRequestManager getTeleportRequestManager() {
         return teleportRequestManager;
     }
 
-    private HashMap<UUID, Location> lastTeleportLocation = new HashMap<>();
-
-    public HashMap<UUID, Location> getLastTeleportLocation() {
-        return lastTeleportLocation;
-    }
-
-
     public void resetManagers() {
+        BukkitLocation.stripLegacyLocationTags(new File(getDataFolder(), "config.yml"));
         mainConfig.reload();
-        // Cache
-        cacheManager.refresh();
+        reloadConfig();
         costumes.reload();
+        fireworks.reload();
+        characters.reload();
         // Texts
-        textsFile.mkdirs();
-        texts.clear();
-        for (File file : textsFile.listFiles()) {
-            texts.add(file.getName().substring(0,file.getName().lastIndexOf(".")));
-        }
-        // Features
+        textService.reload();
+        // Features (listeners, runnables, and lifecycle triggers)
         bukkitFeatureManager.reload();
-        menuManager = new MenuV2Manager(this);
+        // Refresh display names for online players
+        Bukkit.getOnlinePlayers().forEach(p -> {
+            nicknameService.applyDisplayName(p);
+            p.updateCommands();
+        });
     }
 
     @Override
     public void onEnable() {
         this.instance = this;
+        // Migrate legacy Location serialization tags before BoostedYAML / Bukkit config loads
+        BukkitLocation.stripLegacyLocationTags(new File(getDataFolder(), "config.yml"));
+
         // Config
-        mainConfig = new BoostedConfig(getDataFolder(),"config", getResource("config.yml"), SpigotSerializer.getInstance());
+        mainConfig = new BoostedConfig(getDataFolder(), "config", getResource("config.yml"), SpigotSerializer.getInstance());
         ConfigurationSerialization.registerClass(BukkitMsgBuilder.class, "BukkitMsgBuilder");
-        //texts.add(new BoostedConfig(textsFile, "welcome", getResource("welcome.yml"), new SpigotSerializer()));
         ConfigurationSerialization.registerClass(DruskCostume.class, "Costume");
         costumes = new BoostedConfig(getDataFolder(), "costumes", getResource("costumes.yml"), SpigotSerializer.getInstance());
         ConfigurationSerialization.registerClass(CustomFirework.class, "CustomFirework");
@@ -153,53 +160,92 @@ public final class Drusk extends JavaPlugin {
         ConfigurationSerialization.registerClass(Character.class, "Character");
         characters = new BoostedConfig(getDataFolder(), "characters", null, SpigotSerializer.getInstance());
 
-
         // Set permissions
         this.permissionManager = new PermissionManager();
-        permissionManager.set("admin","drusk.admin");
+        permissionManager.set("admin", "drusk.admin");
 
-        cacheManager = new CacheManager(this);
+        // Initialize context and services
+        this.context = new DruskContext(this);
+        this.teleportRequestManager = new TeleportRequestManager(this);
+        this.nicknameService = new NicknameService(this);
+        this.characterService = new CharacterService(this);
+        this.textService = new TextService(this);
+        this.backService = new BackService();
+        this.fireworkService = new FireworkService(this);
+        this.spawnService = new SpawnService(this);
 
-        // Load configurations and options
-        // todo hook into future localization plugin to get default server language
-        this.localizationManager = new OldLocalizationManager(this, "en_US");
-        localizationManager.register("en_US");
+        context.registerService(VexelCoreBukkitAPI.getMenuManager());
+        context.registerService(teleportRequestManager);
+        context.registerService(nicknameService);
+        context.registerService(characterService);
+        context.registerService(textService);
+        context.registerService(backService);
+        context.registerService(fireworkService);
+        context.registerService(spawnService);
 
-        // Register features
+        // Register standalone listeners
+        getServer().getPluginManager().registerEvents(new SpecialEventsListener(instance), this);
+        getServer().getPluginManager().registerEvents(new NotifySounds(), this);
+        getServer().getPluginManager().registerEvents(new CharacterListener(instance), this);
+
+        // Register listener/runnable features
         this.bukkitFeatureManager = new BukkitFeatureManager();
-        bukkitFeatureManager.register(new DruskCMDFeature(instance));
-        bukkitFeatureManager.register(new ConnectFeature(instance));
         bukkitFeatureManager.register(new ToolsFeature(instance));
-        bukkitFeatureManager.register(new SpecialEventsFeature(instance));
-        bukkitFeatureManager.register(new SpawnFeature(instance));
-        bukkitFeatureManager.register(new StatusFeature(instance));
-        bukkitFeatureManager.register(new SkinFeature(instance));
-        bukkitFeatureManager.register(new CharacterFeat(instance));
-        bukkitFeatureManager.register(new NicknameFeat(instance));
-        bukkitFeatureManager.register(new InventoryFeat(instance));
-        bukkitFeatureManager.register(new FlySpeedFeat(instance));
-        bukkitFeatureManager.register(new WorldEditExtensionsFeat(instance));
-        bukkitFeatureManager.register(new TeleportFeat(instance));
-        bukkitFeatureManager.register(new TabFeat(instance));
-        bukkitFeatureManager.register(new MsgFeat(instance));
-        bukkitFeatureManager.register(new FunFeat(instance));
-        bukkitFeatureManager.register(new TextFeat(instance));
         bukkitFeatureManager.register(new SpecialItemsFeat(instance));
-        bukkitFeatureManager.register(new GamemodeFeat(instance));
-        bukkitFeatureManager.register(new CreativeFeat(instance));
-        bukkitFeatureManager.register(new ItemFeat(instance));
-        bukkitFeatureManager.register(new NotifyFeat(instance));
-        bukkitFeatureManager.register(new FireworkFeat(instance));
+        bukkitFeatureManager.register(new TabFeat(instance));
         bukkitFeatureManager.register(new LoggerFeat(instance));
-        //bukkitFeatureManager.register(new PlaceFlag(instance));
-        //bukkitFeatureManager.register(new KaboomFeat(instance));
+        bukkitFeatureManager.register(new TeleportFeat(instance));
+
         resetManagers();
 
-        teleportRequestManager = new TeleportRequestManager(this);
+        // Register commands via VexelCore Brigadier framework
+        VexelCommandRegistry registry = new VexelCommandRegistry(context);
+        registry.registerAll(
+                new DruskCMD(context),
+                new CharacterCmd(context),
+                new WhatToBuildCmd(context),
+                new FireworkCmd(context),
+                new FlySpeedCmd(context),
+                new SmiteCmd(context),
+                new GamemodeCmd(context),
+                new GamemodeShortcutCmd(context, "gmc", "Switch game mode to creative.", "drusk.gamemode.self.creative", "drusk.gamemode.other.creative", GameMode.CREATIVE),
+                new GamemodeShortcutCmd(context, "gms", "Switch game mode to survival.", "drusk.gamemode.self.survival", "drusk.gamemode.other.survival", GameMode.SURVIVAL),
+                new GamemodeShortcutCmd(context, "gma", "Switch game mode to adventure.", "drusk.gamemode.self.adventure", "drusk.gamemode.other.adventure", GameMode.ADVENTURE),
+                new GamemodeShortcutCmd(context, "gmsp", "Switch game mode to spectator.", "drusk.gamemode.self.spectator", "drusk.gamemode.other.spectator", GameMode.SPECTATOR),
+                new ConnectCMD(context),
+                new InventoryCmd(context),
+                new ItemCmd(context),
+                new NicknameCmd(context),
+                new SkinCMD(context),
+                new SpawnCMD(context),
+                new SpecialItemsCmd(context),
+                new StatusCMD(context),
+                new MsgCmd(context),
+                new SayCmd(context),
+                new BackCmd(context),
+                new TopCmd(context),
+                new TpHereCmd(context),
+                new TpmCmd(context),
+                new TpToCmd(context),
+                new OpenTextCmd(context),
+                new ColorsCmd(context),
+                new CreateCenteredNPCToolCMD(context),
+                new WCmd(context),
+                new PosCmd(context, 1),
+                new PosCmd(context, 2),
+                new WorldEditMenuCmd(context)
+        );
+
+        // Register PlaceholderAPI expansion if installed
+        if (PluginUtils.pluginIsLoaded("PlaceholderAPI")) {
+            new PAPI(this).register();
+        }
     }
 
     @Override
-    public void onLoad() {
-        new PAPI(this).register();
+    public void onDisable() {
+        if (bukkitFeatureManager != null) {
+            bukkitFeatureManager.getFeatures().forEach(BukkitFeature::disable);
+        }
     }
 }

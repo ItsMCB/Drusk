@@ -1,37 +1,54 @@
 package me.itsmcb.drusk.features.item;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.components.CustomModelDataComponent;
+import org.jetbrains.annotations.NotNull;
 
-public class ItemModelData extends CustomCommand {
-    private final Drusk instance;
-    public ItemModelData(Drusk instance) {
-        super("modeldata", "Set item model data", "drusk.item.edit");
-        this.instance = instance;
+import java.util.List;
+
+public class ItemModelData extends DruskPlayerSubCommand {
+
+    private final VexelArg<Integer> MODEL_DATA_ARG;
+
+    public ItemModelData(@NotNull DruskContext context) {
+        super(context, "modeldata", "Set item model data", "drusk.item.edit");
+        this.MODEL_DATA_ARG = VexelArg.builder("value", IntegerArgumentType.integer(), Integer.class, "Integer model data value")
+                .build();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (!(cmdHelper.isInt(0))) {
-            new BukkitMsgBuilder("&cMust be an integer!").send(player);
-            return;
-        }
-        int mdata = Integer.parseInt(args[0]);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(MODEL_DATA_ARG);
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) {
+        int mdata = requireArg(ctx, MODEL_DATA_ARG);
         ItemStack item = player.getInventory().getItemInMainHand();
         if (item.getType() == Material.AIR) {
-            new BukkitMsgBuilder("&7Please put an item in your hand").send(player);
+            TextUtils.send(player, "<gray>Please put an item in your hand.</gray>");
             return;
         }
         ItemMeta meta = item.getItemMeta();
-        meta.setCustomModelData(mdata);
+        CustomModelDataComponent cmdComp = meta.getCustomModelDataComponent();
+        cmdComp.setFloats(List.of((float) mdata));
+        meta.setCustomModelDataComponent(cmdComp);
         item.setItemMeta(meta);
-        new BukkitMsgBuilder("&7Set custom model data of &d"+item.getType().name()+" &7to &d"+mdata).send(player);
+        TextUtils.send(player,
+                "<gray>Set custom model data of <light_purple><item></light_purple> to <light_purple><data></light_purple>.</gray>",
+                Placeholder.unparsed("item", item.getType().name()),
+                Placeholder.unparsed("data", String.valueOf(mdata))
+        );
     }
 }

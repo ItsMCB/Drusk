@@ -1,75 +1,87 @@
 package me.itsmcb.drusk.features.skin.copy;
 
-import me.itsmcb.drusk.Drusk;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
 import me.itsmcb.vexelcore.bukkit.VexelCoreBukkitAPI;
 import me.itsmcb.vexelcore.bukkit.api.cache.CacheManagerV2;
-import me.itsmcb.vexelcore.bukkit.api.cache.CachedPlayerV2;
-import me.itsmcb.vexelcore.bukkit.api.cache.exceptions.DataRequestFailure;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.menu.MenuButton;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import me.itsmcb.vexelcore.bukkit.api.utils.ParticleUtils;
 import me.itsmcb.vexelcore.bukkit.api.utils.PlayerUtils;
-import me.itsmcb.vexelcore.bukkit.plugin.CachedPlayer;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
+import me.itsmcb.vexelcore.common.api.utils.StringUtils;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Particle;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class UsernameSCmd extends CustomCommand {
+public class UsernameSCmd extends DruskPlayerSubCommand {
 
-    private Drusk instance;
+    private final VexelArg<String> USERNAME_ARG;
 
-    public UsernameSCmd(Drusk instance) {
-        super("username", "Copy a skin by username", "drusk.skin");
-        this.instance = instance;
+    public UsernameSCmd(@NotNull DruskContext context) {
+        super(context, "username", "Copy a skin by username", "drusk.skin");
+        this.USERNAME_ARG = VexelArg.builder("username", StringArgumentType.word(), String.class, "Minecraft username or UUID")
+                .suggests(() -> VexelCoreBukkitAPI.getCacheManager().getAllPlayerUsernames())
+                .build();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (cmdHelper.argNotExists(0)) {
-            new BukkitMsgBuilder("&cProvide a username").send(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(USERNAME_ARG);
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) {
+        String username = requireArg(ctx, USERNAME_ARG);
+        applySkinByUsername(context, player, username);
+    }
+
+    public static void applySkinByUsername(@NotNull DruskContext context,
+                                           @NotNull Player player,
+                                           @NotNull String username) {
+        if (!CacheManagerV2.isValidUsernameFormat(username) && !StringUtils.isUUID(username)) {
+            TextUtils.send(player, "<red>Invalid username format.</red>");
             return;
         }
-        String username = cmdHelper.getStringOfArgsAfterIndex(-1);
-        if (!CacheManagerV2.isValidUsernameFormat(username)) {
-            new BukkitMsgBuilder("&cInvalid username format").send(player);
-            return;
-        }
-        // TODO update before application
         VexelCoreBukkitAPI.getCacheManager().getCachedPlayer(username)
                 .exceptionally(e -> {
-                    new BukkitMsgBuilder("&cAn error occurred. Does that player exist?").send(player);
+                    Bukkit.getScheduler().runTask(context.getDrusk(), () -> {
+                        if (player.isOnline()) {
+                            TextUtils.send(player, "<red>An error occurred. Does that player exist?</red>");
+                        }
+                    });
                     return null;
                 })
                 .thenAccept(p -> {
-                    PlayerUtils.setSkin(player,p.getPlayerSkinData().getTexture(),p.getPlayerSkinData().getSignature());
+                    if (p == null) {
+                        return;
+                    }
+                    Bukkit.getScheduler().runTask(context.getDrusk(), () -> {
+                        if (!player.isOnline()) {
+                            return;
+                        }
+                        String tex = p.getPlayerSkinData().getTexture();
+                        String sig = p.getPlayerSkinData().getSignature();
+                        PlayerUtils.setSkin(player, tex, sig);
+                        context.getCharacterService().saveActiveSkin(player.getUniqueId(), tex, sig);
+                        ParticleUtils.spawnCircle(
+                                0.5,
+                                12.0,
+                                player.getLocation(),
+                                Particle.DUST,
+                                new Particle.DustOptions(Color.fromRGB(0, 127, 255), 1.0F)
+                        );
+                        TextUtils.send(player,
+                                "<green>Applied skin of <light_purple><name></light_purple>!</green>",
+                                Placeholder.unparsed("name", p.getUsername()));
+                    });
                 });
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                ParticleUtils.spawnCircle(
-                        0.5,
-                        12.0,
-                        player.getLocation(),
-                        Particle.POOF,
-                        new Particle.DustOptions(Color.fromRGB(0, 127, 255), 1.0F)
-                );
-            }
-        }.runTaskAsynchronously(instance);
-
     }
-
-    @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return VexelCoreBukkitAPI.getCacheManager().getAllPlayerUsernames();
-    }
-
 }

@@ -1,157 +1,166 @@
 package me.itsmcb.drusk.features.status;
 
 import com.destroystokyo.paper.ClientOption;
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskSenderSubCommand;
+import me.itsmcb.vexelcore.bukkit.VexelCoreBukkitAPI;
+import me.itsmcb.vexelcore.bukkit.api.framework.FlagParser;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelFlag;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelFlags;
 import me.itsmcb.vexelcore.bukkit.api.utils.PluginUtils;
-import me.itsmcb.vexelcore.bukkit.plugin.CachedPlayer;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
 import me.itsmcb.vexelcore.common.api.utils.TimeUtils;
 import net.coreprotect.CoreProtectAPI;
-import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Statistic;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-public class PlayerSCMD extends CustomCommand {
+public class PlayerSCMD extends DruskSenderSubCommand {
 
-    private Drusk instance;
+    private final VexelArg<String> PLAYER_ARG;
+    private final VexelFlags playerFlags;
+    private final VexelArg<String> FLAGS_ARG;
 
-    public PlayerSCMD(Drusk instance) {
-        super("player","View status of a player","drusk.admin");
-        this.instance = instance;
+    public PlayerSCMD(@NotNull DruskContext context) {
+        super(context, "player", "View status of a player", "drusk.admin");
+        this.PLAYER_ARG = VexelArg.builder("player", StringArgumentType.word(), String.class, "Target player name")
+                .suggests(() -> VexelCoreBukkitAPI.getCacheManager().getAllPlayerUsernames())
+                .build();
+        this.playerFlags = VexelFlags.builder()
+                .flag(VexelFlag.booleanFlag("full", "Include cached profile, client info, and CoreProtect data"))
+                .build();
+        this.FLAGS_ARG = playerFlags.asArg("flags", "Optional flags: --full");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (!cmdHelper.argExists(0)) {
-            new BukkitMsgBuilder("&cProvide a username!").send(player);
-            return;
-        }
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(PLAYER_ARG, FLAGS_ARG);
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull CommandSender sender) {
+        String targetName = requireArg(ctx, PLAYER_ARG);
+        FlagParser flags = playerFlags.parse(optionalArg(ctx, FLAGS_ARG));
+        boolean full = flags.hasFlag("full");
+
         // Offline data
-        OfflinePlayer selectedPlayer = Bukkit.getOfflinePlayer(args[0]);
-        new BukkitMsgBuilder("&8&m     &7&m     &8&m     &7&m     &r&8[ &3Player Status"+ (selectedPlayer.isOp() ? "&7(&dOperator&7)" : "")+" &8]&7&m     &8&m     &7&m     &8&m     ").send(player);
-        new BukkitMsgBuilder("&8╔ &l&3Offline Player Data").send(player);
-        new BukkitMsgBuilder("&8╠═ &7Username: &3"+selectedPlayer.getName())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,selectedPlayer.getName())
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7UUID: &3"+selectedPlayer.getUniqueId())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,selectedPlayer.getUniqueId()+"")
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Server Playtime: &3"+TimeUtils.formatSecondsToTime(selectedPlayer.getStatistic(Statistic.TOTAL_WORLD_TIME)/20))
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,TimeUtils.formatSecondsToTime(selectedPlayer.getStatistic(Statistic.TOTAL_WORLD_TIME)/20))
-                .send(player);
-        if (cmdHelper.argEquals(1,"--full")) {
-            // VexelCore cached player data
-            new BukkitMsgBuilder("&8║").send(player);
-            new BukkitMsgBuilder("&8╠ &l&3Cached Player Data (VexelCore)").send(player);
-            CachedPlayer cachedPlayer = new CachedPlayer(selectedPlayer.getUniqueId());
-            new BukkitMsgBuilder("&8╠═ &7Username: &3"+cachedPlayer.getName())
-                    .hover("&7Click to copy")
-                    .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,cachedPlayer.getName())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7UUID: &3"+cachedPlayer.getUUID())
-                    .hover("&7Click to copy")
-                    .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,cachedPlayer.getUUID()+"")
-                    .send(player);
-            String skinValue = cachedPlayer.getPlayerSkin().getValue();
-            String skinSignature = cachedPlayer.getPlayerSkin().getSignature();
-            new BukkitMsgBuilder("&8╠═ &7Skin Value: &3Hidden (hover to view)")
-                    .hover("&7Click to copy: &3"+skinValue)
-                    .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,skinValue)
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Skin Signature: &3Hidden (hover to view)")
-                    .hover("&7Click to copy: &3"+skinSignature)
-                    .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,skinSignature)
-                    .send(player);
+        OfflinePlayer selectedPlayer = Bukkit.getOfflinePlayer(targetName);
+        String resolvedName = selectedPlayer.getName() != null ? selectedPlayer.getName() : targetName;
+        String playtime = TimeUtils.formatSecondsToTime(selectedPlayer.getStatistic(Statistic.TOTAL_WORLD_TIME) / 20);
+
+        TextUtils.send(sender,
+                "<dark_gray><st>     </st> <gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray>[ <dark_aqua>Player Status<op></dark_aqua> ]<gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray> <st>     </st></dark_gray>",
+                Placeholder.parsed("op", selectedPlayer.isOp() ? " <gray>(<light_purple>Operator</light_purple>)</gray>" : ""));
+        TextUtils.send(sender, "<dark_gray>╔ <dark_aqua><bold>Offline Player Data</bold></dark_aqua></dark_gray>");
+        TextUtils.sendCopyable(sender, "Username", resolvedName);
+        TextUtils.sendCopyable(sender, "UUID", selectedPlayer.getUniqueId().toString());
+        TextUtils.sendCopyable(sender, "Server Playtime", playtime);
+
+        if (full) {
+            // VexelCore cached player data (async)
+            VexelCoreBukkitAPI.getCacheManager().getCachedPlayer(selectedPlayer.getUniqueId())
+                    .thenAccept(cachedPlayer -> Bukkit.getScheduler().runTask(context.getPlugin(), () -> {
+                        if (cachedPlayer == null) {
+                            return;
+                        }
+                        TextUtils.send(sender, "<dark_gray>║</dark_gray>");
+                        TextUtils.send(sender, "<dark_gray>╠ <dark_aqua><bold>Cached Player Data (VexelCore)</bold></dark_aqua></dark_gray>");
+                        TextUtils.sendCopyable(sender, "Username", cachedPlayer.getUsername());
+                        TextUtils.sendCopyable(sender, "UUID", cachedPlayer.getUUID().toString());
+                        String skinValue = cachedPlayer.getPlayerSkinData().getTexture();
+                        String skinSignature = cachedPlayer.getPlayerSkinData().getSignature();
+                        TextUtils.sendHiddenCopyable(sender, "Skin Value", skinValue);
+                        TextUtils.sendHiddenCopyable(sender, "Skin Signature", skinSignature);
+                    }))
+                    .exceptionally(ex -> null);
         }
+
         // Online data
         Player selectedOnlinePlayer = selectedPlayer.getPlayer();
         if (selectedOnlinePlayer == null) {
             return;
         }
-        new BukkitMsgBuilder("&8║").send(player);
-        new BukkitMsgBuilder("&8╠ &l&3Online Player Data").send(player);
-        new BukkitMsgBuilder("&8╠═ &7World: &3"+selectedOnlinePlayer.getWorld().getName())
-                .hover("&7Click to teleport")
-                .clickEvent(ClickEvent.Action.RUN_COMMAND,"/world teleport "+selectedOnlinePlayer.getWorld().getName())
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Ping: &3"+selectedOnlinePlayer.getPing())
-                .hover("&7Click to copy ping")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,selectedOnlinePlayer.getPing()+"")
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7IP Address: &3Hidden (hover to view)")
-                .hover("&7Click to copy: &3"+selectedOnlinePlayer.getAddress().getAddress())
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,selectedOnlinePlayer.getAddress().getAddress()+"")
-                .send(player);
-        if (cmdHelper.argEquals(1,"--full")) {
-            new BukkitMsgBuilder("&8╠═ &7Client Brand: &3"+selectedOnlinePlayer.getClientBrandName())
-                    .hover("&7Click to copy")
-                    .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,selectedOnlinePlayer.getClientBrandName())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Client View Distance: &3"+selectedOnlinePlayer.getViewDistance())
-                    .hover("&7Click to copy")
-                    .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,selectedOnlinePlayer.getViewDistance()+"")
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Client Locale: &3"+selectedOnlinePlayer.locale().getDisplayName() +" | "+selectedOnlinePlayer.locale().getCountry()).send(player);
-            new BukkitMsgBuilder("&8╠═ &7Client Chat Visibility: &3"+selectedOnlinePlayer.getClientOption(ClientOption.CHAT_VISIBILITY).name()).send(player);
+        TextUtils.send(sender, "<dark_gray>║</dark_gray>");
+        TextUtils.send(sender, "<dark_gray>╠ <dark_aqua><bold>Online Player Data</bold></dark_aqua></dark_gray>");
+        String worldKey = selectedOnlinePlayer.getWorld().getKey().asString();
+        TextUtils.send(sender,
+                "<dark_gray>╠═ <gray>World: <click:run_command:'/world teleport " + worldKey + "'><hover:show_text:'<gray>Click to teleport</gray>'><dark_aqua><world></dark_aqua></hover></click></gray></dark_gray>",
+                Placeholder.unparsed("world", selectedOnlinePlayer.getWorld().getName()));
+        TextUtils.sendCopyable(sender, "Ping", String.valueOf(selectedOnlinePlayer.getPing()));
+        if (selectedOnlinePlayer.getAddress() != null) {
+            TextUtils.sendHiddenCopyable(sender, "IP Address", String.valueOf(selectedOnlinePlayer.getAddress().getAddress()));
+        }
+
+        if (full) {
+            String brand = selectedOnlinePlayer.getClientBrandName() != null ? selectedOnlinePlayer.getClientBrandName() : "Unknown";
+            TextUtils.sendCopyable(sender, "Client Brand", brand);
+            TextUtils.sendCopyable(sender, "Client View Distance", String.valueOf(selectedOnlinePlayer.getViewDistance()));
+            TextUtils.send(sender, "<dark_gray>╠═ <gray>Client Locale: <dark_aqua><locale> | <country></dark_aqua></gray></dark_gray>",
+                    Placeholder.unparsed("locale", selectedOnlinePlayer.locale().getDisplayName()),
+                    Placeholder.unparsed("country", selectedOnlinePlayer.locale().getCountry()));
+            TextUtils.send(sender, "<dark_gray>╠═ <gray>Client Chat Visibility: <dark_aqua><vis></dark_aqua></gray></dark_gray>",
+                    Placeholder.unparsed("vis", selectedOnlinePlayer.getClientOption(ClientOption.CHAT_VISIBILITY).name()));
+
             // CoreProtect data
-            new BukkitMsgBuilder("&8║").send(player);
-            new BukkitMsgBuilder("&8╠ &l&3CoreProtect Data").send(player);
+            TextUtils.send(sender, "<dark_gray>║</dark_gray>");
+            TextUtils.send(sender, "<dark_gray>╠ <dark_aqua><bold>CoreProtect Data</bold></dark_aqua></dark_gray>");
             CoreProtectAPI coreProtectAPI = PluginUtils.getCoreProtect();
             if (coreProtectAPI == null) { // Ensure we have access to the API
-                new BukkitMsgBuilder("&cCoreProtect is not installed").send(player);
+                TextUtils.send(sender, "<red>CoreProtect is not installed.</red>");
                 return;
             }
             new BukkitRunnable() {
                 @Override
                 public void run() {
-                    List<String[]> blocksBrokenLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(selectedPlayer.getName()),null,null,null, Arrays.asList(0), 0, null);
-                    List<String[]> blocksPlacedLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(selectedPlayer.getName()),null,null,null, Arrays.asList(1), 0, null);
-                    List<String[]> interactionLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(selectedPlayer.getName()),null,null,null, Arrays.asList(2), 0, null);
+                    List<String[]> blocksBrokenLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(resolvedName), null, null, null, Arrays.asList(0), 0, null);
+                    List<String[]> blocksPlacedLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(resolvedName), null, null, null, Arrays.asList(1), 0, null);
+                    List<String[]> interactionLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(resolvedName), null, null, null, Arrays.asList(2), 0, null);
 
-                    new BukkitMsgBuilder("&8╠═ &7Blocks Broken:").hover("View more logs").clickEvent(ClickEvent.Action.SUGGEST_COMMAND,"/co lookup "+selectedPlayer.getName()+" time:1w ").send(player);
-                    sendCoreProtectLookupFormatted(blocksBrokenLookup, player);
-                    new BukkitMsgBuilder("&8╠═ &7Blocks Placed:").hover("View more logs").clickEvent(ClickEvent.Action.SUGGEST_COMMAND,"/co lookup "+selectedPlayer.getName()+" time:1w ").send(player);
-                    sendCoreProtectLookupFormatted(blocksPlacedLookup, player);
-                    new BukkitMsgBuilder("&8╠═ &7Interactions:").hover("View more logs").clickEvent(ClickEvent.Action.SUGGEST_COMMAND,"/co lookup "+selectedPlayer.getName()+" time:1w ").send(player);
-                    sendCoreProtectLookupFormatted(interactionLookup, player);
+                    Bukkit.getScheduler().runTask(context.getPlugin(), () -> {
+                        sendCoreProtectHeader(sender, "Blocks Broken", resolvedName);
+                        sendCoreProtectLookupFormatted(coreProtectAPI, blocksBrokenLookup, sender);
+                        sendCoreProtectHeader(sender, "Blocks Placed", resolvedName);
+                        sendCoreProtectLookupFormatted(coreProtectAPI, blocksPlacedLookup, sender);
+                        sendCoreProtectHeader(sender, "Interactions", resolvedName);
+                        sendCoreProtectLookupFormatted(coreProtectAPI, interactionLookup, sender);
+                    });
                 }
-            }.runTaskAsynchronously(instance);
+            }.runTaskAsynchronously(context.getDrusk());
         }
-        // instance.getServer().getServicesManager().load(LuckPerms.class).getUserManager().getUser(selectedPlayer.getUniqueId()).getPrimaryGroup() + " &7- &e&l" +
     }
 
-    @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return Arrays.stream(Bukkit.getOfflinePlayers()).map(OfflinePlayer::getName).toList();
+    private void sendCoreProtectHeader(@NotNull CommandSender sender, @NotNull String title, @NotNull String playerName) {
+        TextUtils.send(sender,
+                "<dark_gray>╠═ <gray><click:suggest_command:'/co lookup " + TextUtils.escapeSingleQuotes(playerName) + " time:1w '><hover:show_text:'View more logs'><title>:</hover></click></gray></dark_gray>",
+                Placeholder.unparsed("title", title));
     }
 
-    private void sendCoreProtectLookupFormatted(List<String[]> list, Player player) {
+    private void sendCoreProtectLookupFormatted(@NotNull CoreProtectAPI api, List<String[]> list, @NotNull CommandSender sender) {
         if (list == null) {
             return;
         }
-        for (int i = 0; (i < (Math.min(list.size(), 3))); i++) {
-            CoreProtectAPI.ParseResult parseResult = PluginUtils.getCoreProtect().parseResult(list.get(i));
+        for (int i = 0; i < Math.min(list.size(), 3); i++) {
+            CoreProtectAPI.ParseResult parseResult = api.parseResult(list.get(i));
             int x = parseResult.getX();
             int y = parseResult.getY();
             int z = parseResult.getZ();
-            new BukkitMsgBuilder("&8╠══ &9"+parseResult.getType().name()+" &7- &e@ "+x+" "+y+" "+z)
-                    .hover("&7Click to teleport")
-                    .clickEvent(ClickEvent.Action.RUN_COMMAND,"/teleport "+x+" "+y+" "+z)
-                    .send(player);
+            TextUtils.send(sender,
+                    "<dark_gray>╠══ <blue><mat></blue> <gray>-</gray> <yellow><click:run_command:'/teleport " + x + " " + y + " " + z + "'><hover:show_text:'<gray>Click to teleport</gray>'>@ <coords></hover></click></yellow></dark_gray>",
+                    Placeholder.unparsed("mat", parseResult.getType().name()),
+                    Placeholder.unparsed("coords", x + " " + y + " " + z));
         }
     }
 }

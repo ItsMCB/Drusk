@@ -1,38 +1,48 @@
 package me.itsmcb.drusk.features.teleport;
 
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
-import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class TpHereCmd extends CustomCommand {
-    public TpHereCmd() {
-        super("tphere", "Teleport one player to another", "drusk.tphere");
+public class TpHereCmd extends DruskRootCommand {
+
+    private final VexelArg<PlayerSelectorArgumentResolver> PLAYER_ARG;
+
+    public TpHereCmd(@NotNull DruskContext context) {
+        super(context, "tphere", "Teleport another player to you", "drusk.tphere", true);
+        this.PLAYER_ARG = VexelArg.player("player", "Target online player");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (!cmdHelper.argExists(0)) {
-            help(player);
-            return;
-        }
-        Player targetPlayer = Bukkit.getPlayer(args[0]);
-        if (targetPlayer == null) {
-            new BukkitMsgBuilder("&cThat player is offline!").send(player);
-            return;
-        }
-        targetPlayer.teleport(player.getLocation());
-        new BukkitMsgBuilder("&aTeleported &e" + targetPlayer.getName() +"&a to you.").send(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(PLAYER_ARG);
     }
 
     @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return BukkitUtils.getOnlinePlayerNames();
+    protected void executeAsPlayer(@NotNull CommandContext<CommandSourceStack> ctx,
+                                   @NotNull Player player,
+                                   @NotNull VexelCommandPath path) throws CommandSyntaxException {
+        PlayerSelectorArgumentResolver resolver = requireArg(ctx, PLAYER_ARG);
+        List<Player> resolved = resolver.resolve(ctx.getSource());
+        if (resolved.isEmpty()) {
+            TextUtils.send(player, "<red>That player is offline!</red>");
+            return;
+        }
+        Player targetPlayer = resolved.getFirst();
+        targetPlayer.teleportAsync(player.getLocation());
+        TextUtils.send(player,
+                "<green>Teleported <yellow><target></yellow> to you.</green>",
+                Placeholder.unparsed("target", targetPlayer.getName()));
     }
 }

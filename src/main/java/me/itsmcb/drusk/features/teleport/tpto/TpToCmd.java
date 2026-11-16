@@ -1,56 +1,81 @@
 package me.itsmcb.drusk.features.teleport.tpto;
 
-import me.itsmcb.drusk.Drusk;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
 import me.itsmcb.drusk.features.teleport.TeleportRequest;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandNode;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
 import net.kyori.adventure.text.event.ClickEvent;
-import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class TpToCmd extends CustomCommand {
+public class TpToCmd extends DruskRootCommand {
 
-    Drusk instance;
+    private final VexelArg<PlayerSelectorArgumentResolver> PLAYER_ARG;
+    private final VexelArg<String> REASON_ARG;
 
-    public TpToCmd(Drusk instance) {
-        super("tpto", "Teleport player to another", "drusk.tpto");
-        this.instance = instance;
-        registerSubCommand(new TpToAcceptCmd(instance));
+    public TpToCmd(@NotNull DruskContext context) {
+        super(context, "tpto", "Teleport player to another", "drusk.tpto", true);
+        this.PLAYER_ARG = VexelArg.player("player", "Target online player");
+        this.REASON_ARG = VexelArg.greedyString("reason", "Optional teleport request reason").asOptional();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (!cmdHelper.argExists(0)) {
-            help(player);
+    protected boolean hasAutoHelp() {
+        return false;
+    }
+
+    @Override
+    public @NotNull List<VexelCommandNode> getChildren() {
+        return List.of(new TpToAcceptCmd(context));
+    }
+
+    @Override
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(PLAYER_ARG, REASON_ARG);
+    }
+
+    @Override
+    protected void executeAsPlayer(@NotNull CommandContext<CommandSourceStack> ctx,
+                                   @NotNull Player player,
+                                   @NotNull VexelCommandPath path) throws CommandSyntaxException {
+        PlayerSelectorArgumentResolver resolver = requireArg(ctx, PLAYER_ARG);
+        List<Player> resolved = resolver.resolve(ctx.getSource());
+        if (resolved.isEmpty()) {
+            TextUtils.send(player, "<red>That player is offline!</red>");
             return;
         }
-        Player targetPlayer = Bukkit.getPlayer(args[0]);
-        if (targetPlayer == null) {
-            new BukkitMsgBuilder("&cThat player is offline!").send(player);
-            return;
-        }
+        Player targetPlayer = resolved.getFirst();
         if (player.hasPermission("drusk.admin")) {
-            player.teleport(targetPlayer.getLocation());
-            new BukkitMsgBuilder("&aAdmin teleported to &e" + targetPlayer.getName()).send(player);
+            player.teleportAsync(targetPlayer.getLocation());
+            TextUtils.send(player,
+                    "<green>Admin teleported to <yellow><target></yellow></green>",
+                    Placeholder.unparsed("target", targetPlayer.getName()));
             return;
         }
-        new BukkitMsgBuilder("&7Teleport request sent to &d"+targetPlayer.getName()).send(player);
-        new BukkitMsgBuilder("&d&l(!) &d"+player.getName()+"&7 requested to teleport to you. You have 5 minutes to accept. Click or type &d/tpto accept "+player.getName())
-                .clickEvent(ClickEvent.Action.RUN_COMMAND,"/tpto accept "+player.getName())
-                .hover("&7Click to accept")
-                .send(targetPlayer);
-        String reason = cmdHelper.argExists(1) ? args[1] : null;
-        instance.getTeleportRequestManager().add(new TeleportRequest(player,targetPlayer,reason));
-    }
 
-    @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return BukkitUtils.getOnlinePlayerNames();
+        String reason = optionalArg(ctx, REASON_ARG);
+        TextUtils.send(player,
+                "<gray>Teleport request sent to <light_purple><target></light_purple></gray>",
+                Placeholder.unparsed("target", targetPlayer.getName()));
+
+        var requestMsg = TextUtils.mm(
+                        "<light_purple><bold>(!)</bold> <from></light_purple> <gray>requested to teleport to you. You have 5 minutes to accept. Click or type <light_purple>/tpto accept <from></light_purple></gray>",
+                        Placeholder.unparsed("from", player.getName()))
+                .clickEvent(ClickEvent.runCommand("/tpto accept " + player.getName()))
+                .hoverEvent(HoverEvent.showText(TextUtils.mm("<gray>Click to accept</gray>")));
+        targetPlayer.sendMessage(requestMsg);
+
+        context.getTeleportRequestManager().add(new TeleportRequest(player, targetPlayer, reason));
     }
 }

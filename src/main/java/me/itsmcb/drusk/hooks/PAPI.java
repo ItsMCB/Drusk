@@ -2,14 +2,14 @@ package me.itsmcb.drusk.hooks;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import me.itsmcb.drusk.Drusk;
-import me.itsmcb.drusk.features.nickname.NicknameCmd;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class PAPI extends PlaceholderExpansion {
 
-    private Drusk instance;
+    private final Drusk instance;
+
     public PAPI(Drusk instance) {
         this.instance = instance;
     }
@@ -20,20 +20,32 @@ public class PAPI extends PlaceholderExpansion {
     }
 
     @Override
-    public String getAuthor(){
-        return instance.getDescription().getAuthors().toString();
+    public @NotNull String getAuthor() {
+        return instance.getPluginMeta().getAuthors().toString();
     }
 
     @Override
     public @NotNull String getVersion() {
-        return instance.getDescription().getVersion();
+        return instance.getPluginMeta().getVersion();
+    }
+
+    @Override
+    public boolean persist() {
+        return true;
     }
 
     @Override
     public @Nullable String onPlaceholderRequest(Player player, @NotNull String params) {
+        if (player == null) {
+            return null;
+        }
         if (params.equalsIgnoreCase("nickname_or_playername")) {
-            String nick =  new NicknameCmd(instance).getNickname(player.getUniqueId());
-            return nick == null ? player.getName() : nick;
+            String nick = instance.getContext().getNicknameService().getNickname(player.getUniqueId());
+            return nick == null ? player.getName() : "~"+nick;
+        }
+        if (params.equalsIgnoreCase("nickname_or_playername_context")) {
+            String nick = instance.getContext().getNicknameService().getNickname(player.getUniqueId());
+            return nick == null ? player.getName() : "~"+nick+" ("+player.getName()+")";
         }
         return null;
     }

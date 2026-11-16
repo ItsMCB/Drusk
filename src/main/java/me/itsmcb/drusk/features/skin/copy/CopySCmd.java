@@ -1,18 +1,25 @@
 package me.itsmcb.drusk.features.skin.copy;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskCommandGroup;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandNode;
+import org.jetbrains.annotations.NotNull;
 
-public class CopySCmd extends CustomCommand {
+import java.util.List;
 
-    private Drusk instance;
+public class CopySCmd extends DruskCommandGroup {
 
-    public CopySCmd(Drusk instance) {
-        super("copy", "Copy a skin from a source", "drusk.skin");
-        this.instance = instance;
-        registerSubCommand(new TargetSCmd(instance));
-        registerSubCommand(new OnlineSCmd(instance));
-        registerSubCommand(new UsernameSCmd(instance));
-        registerSubCommand(new HandScmd(instance));
+    public CopySCmd(@NotNull DruskContext context) {
+        super(context, "copy", "Copy a skin from a source", "drusk.skin");
+    }
+
+    @Override
+    public @NotNull List<VexelCommandNode> getChildren() {
+        return List.of(
+                new TargetSCmd(context),
+                new OnlineSCmd(context),
+                new UsernameSCmd(context),
+                new HandScmd(context)
+        );
     }
 }

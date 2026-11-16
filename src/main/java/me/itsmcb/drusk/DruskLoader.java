@@ -15,10 +15,8 @@ class DruskLoader implements PluginLoader {
         maven.addRepository(new RemoteRepository.Builder("maven-central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
 
         // Runtime dependencies
-        maven.addDependency(new Dependency(new DefaultArtifact("org.mariadb.jdbc:mariadb-java-client:3.5.7"), null));
-        maven.addDependency(new Dependency(new DefaultArtifact("dev.dejvokep:boosted-yaml-spigot:1.5"), null));
-        maven.addDependency(new Dependency(new DefaultArtifact("dev.dejvokep:boosted-yaml:1.3.7"), null));
-        // Remember: DO NOT add plugin dependencies here; they go in the paper-plugin.yml server dependencies section. Add non-plugin dependencies here, like MariaDB.
+        maven.addDependency(new Dependency(new DefaultArtifact("net.dv8tion:JDA:5.2.2"), null));
+        // Remember: DO NOT add plugin dependencies here; they go in the paper-plugin.yml server dependencies section. Add non-plugin dependencies here, like JDA.
 
         builder.addLibrary(maven);
     }

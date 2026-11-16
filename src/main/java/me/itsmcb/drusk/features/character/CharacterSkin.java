@@ -41,10 +41,10 @@ public class CharacterSkin implements ConfigurationSerializable {
     @Override
     public @NotNull Map<String, Object> serialize() {
         LinkedHashMap<String, Object> map = new LinkedHashMap<>();
-        map.put("name",name);
-        map.put("value",value);
-        map.put("signature",signature);
-        map.put("creator",creator.toString());
+        map.put("name", name);
+        map.put("value", value);
+        map.put("signature", signature);
+        map.put("creator", creator != null ? creator : "");
         return map;
     }
 

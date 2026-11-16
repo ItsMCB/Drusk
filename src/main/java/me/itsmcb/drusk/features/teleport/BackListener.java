@@ -2,19 +2,20 @@ package me.itsmcb.drusk.features.teleport;
 
 import me.itsmcb.drusk.Drusk;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 public class BackListener implements Listener {
 
-    private Drusk instance;
+    private final Drusk instance;
 
     public BackListener(Drusk instance) {
         this.instance = instance;
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void teleportEvent(PlayerTeleportEvent e) {
-        instance.getLastTeleportLocation().put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation());
+        instance.getContext().getBackService().recordLocation(e.getPlayer().getUniqueId(), e.getFrom());
     }
 }

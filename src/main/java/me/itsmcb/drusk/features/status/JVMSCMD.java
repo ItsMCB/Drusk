@@ -1,46 +1,69 @@
 package me.itsmcb.drusk.features.status;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskSenderSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import me.itsmcb.vexelcore.common.api.utils.TimeUtils;
-import org.bukkit.entity.Player;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.command.CommandSender;
+import org.jetbrains.annotations.NotNull;
 
 import java.lang.management.ManagementFactory;
 import java.text.DecimalFormat;
+import java.util.List;
 
-public class JVMSCMD extends CustomCommand {
+public class JVMSCMD extends DruskSenderSubCommand {
 
-    private Drusk instance;
-
-    public JVMSCMD(Drusk instance) {
-        super("jvm","View status of the JVM","drusk.admin");
-        this.instance = instance;
+    public JVMSCMD(@NotNull DruskContext context) {
+        super(context, "jvm", "View status of the JVM", "drusk.admin");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        new BukkitMsgBuilder("&8&m     &7&m     &8&m     &7&m     &r&8[ &3JVM Status &8]&7&m     &8&m     &7&m     &8&m     ").send(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of();
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull CommandSender sender) {
+        TextUtils.send(sender, "<dark_gray><st>     </st> <gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray>[ <dark_aqua>JVM Status</dark_aqua> ]<gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray> <st>     </st></dark_gray>");
+
         // Memory
-        double memoryUsed = ((Runtime.getRuntime().totalMemory()/1048576f)-(Runtime.getRuntime().freeMemory()/1048576f));
-        double memoryTotal = (Runtime.getRuntime().totalMemory()/1048576f);
-        double memoryUsedPercent = ((memoryUsed/memoryTotal)*100);
+        double memoryUsed = ((Runtime.getRuntime().totalMemory() / 1048576f) - (Runtime.getRuntime().freeMemory() / 1048576f));
+        double memoryTotal = (Runtime.getRuntime().totalMemory() / 1048576f);
+        double memoryUsedPercent = ((memoryUsed / memoryTotal) * 100);
         DecimalFormat percentDecimalFormat = new DecimalFormat("#.##");
-        new BukkitMsgBuilder("&8╠═ &7Uptime: &3"+TimeUtils.formatSecondsToTime((int) (ManagementFactory.getRuntimeMXBean().getUptime()/1000))).send(player);
-        new BukkitMsgBuilder("&8╠═ &7Memory Usage: &3"+ percentDecimalFormat.format(memoryUsedPercent) + "% &7(&3" + percentDecimalFormat.format(memoryUsed) + " mb&7/&3"+percentDecimalFormat.format(memoryTotal)+" mb&7)").send(player);
-        new BukkitMsgBuilder("&8╠═ &7Platform: &3"+System.getProperty("os.arch") + " &7(&3"+System.getProperty("os.name")+"&7)").send(player);
+
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Uptime: <dark_aqua><uptime></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("uptime", TimeUtils.formatSecondsToTime((int) (ManagementFactory.getRuntimeMXBean().getUptime() / 1000))));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Memory Usage: <dark_aqua><pct>%</dark_aqua> (<dark_aqua><used> mb</dark_aqua>/<dark_aqua><total> mb</dark_aqua>)</gray></dark_gray>",
+                Placeholder.unparsed("pct", percentDecimalFormat.format(memoryUsedPercent)),
+                Placeholder.unparsed("used", percentDecimalFormat.format(memoryUsed)),
+                Placeholder.unparsed("total", percentDecimalFormat.format(memoryTotal)));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Platform: <dark_aqua><arch></dark_aqua> (<dark_aqua><os></dark_aqua>)</gray></dark_gray>",
+                Placeholder.unparsed("arch", System.getProperty("os.arch")),
+                Placeholder.unparsed("os", System.getProperty("os.name")));
 
         // JVM
-        String JVMName = ManagementFactory.getRuntimeMXBean().getVmName();
-        String JVMVendor = ManagementFactory.getRuntimeMXBean().getVmVendor();
-        String JVMVersion = ManagementFactory.getRuntimeMXBean().getVmVersion();
-        String JavaVersion =  ManagementFactory.getRuntimeMXBean().getSpecVersion();
-        new BukkitMsgBuilder("&8╠═ &7JVM: &3" + JVMName + " &7- &3" + JVMVendor + " &7- &3" + JVMVersion + " &7(&3Java "+JavaVersion+"&7)").send(player);
+        String jvmName = ManagementFactory.getRuntimeMXBean().getVmName();
+        String jvmVendor = ManagementFactory.getRuntimeMXBean().getVmVendor();
+        String jvmVersion = ManagementFactory.getRuntimeMXBean().getVmVersion();
+        String javaVersion = ManagementFactory.getRuntimeMXBean().getSpecVersion();
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>JVM: <dark_aqua><name></dark_aqua> - <dark_aqua><vendor></dark_aqua> - <dark_aqua><ver></dark_aqua> (Java <dark_aqua><java></dark_aqua>)</gray></dark_gray>",
+                Placeholder.unparsed("name", jvmName),
+                Placeholder.unparsed("vendor", jvmVendor),
+                Placeholder.unparsed("ver", jvmVersion),
+                Placeholder.unparsed("java", javaVersion));
         // Processors
-        new BukkitMsgBuilder("&8╠═ &7CPU Processors: &3" + Runtime.getRuntime().availableProcessors()).send(player);
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>CPU Processors: <dark_aqua><cpus></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("cpus", String.valueOf(Runtime.getRuntime().availableProcessors())));
         // Threads
-        new BukkitMsgBuilder("&8╠═ &7Active Threads: &3" + ManagementFactory.getThreadMXBean().getThreadCount()).send(player);
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Active Threads: <dark_aqua><threads></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("threads", String.valueOf(ManagementFactory.getThreadMXBean().getThreadCount())));
         // Flags
-        new BukkitMsgBuilder("&8╠═ &7Flags: &3" + String.join(", ", ManagementFactory.getRuntimeMXBean().getInputArguments())).send(player);
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Flags: <dark_aqua><flags></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("flags", String.join(", ", ManagementFactory.getRuntimeMXBean().getInputArguments())));
     }
 }

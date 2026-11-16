@@ -8,33 +8,39 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 
 public class LoggerFeat extends BukkitFeature {
 
-    private Drusk instance;
+    private final Drusk instance;
+    private final EventsForLogging eventsForLogging;
     private JDA jda;
 
     public LoggerFeat(Drusk instance) {
         super("Discord Event Logger", "Log information to Discord.", "logging", instance);
         this.instance = instance;
+        this.eventsForLogging = new EventsForLogging(instance);
+        registerListener(eventsForLogging);
     }
 
     @Override
     public void enablePreLoadTriggers() {
         String channelID = instance.getMainConfig().get().getString("logging.channel-id");
-        if (channelID.isEmpty()) {
-            System.out.println("Channel ID must be provided for logger to work!");
+        String token = instance.getMainConfig().get().getString("logging.token");
+        if (channelID == null || channelID.isEmpty() || token == null || token.isEmpty()) {
+            instance.getLogger().warning("Channel ID and token must be provided for Discord logger to work!");
             return;
         }
         try {
-            jda = JDABuilder.createDefault(instance.getMainConfig().get().getString("logging.token")).enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
-            registerListener(new EventsForLogging(instance,jda,channelID));
+            jda = JDABuilder.createDefault(token).enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
+            eventsForLogging.update(jda, channelID);
         } catch (Exception e) {
-            System.out.println("The Discord bot couldn't be loaded! Error:\n"+e.getMessage());
+            instance.getLogger().warning("The Discord bot couldn't be loaded! Error: " + e.getMessage());
         }
     }
 
     @Override
     public void disableTriggers() {
+        eventsForLogging.clear();
         if (jda != null) {
             jda.shutdownNow();
+            jda = null;
         }
     }
 }

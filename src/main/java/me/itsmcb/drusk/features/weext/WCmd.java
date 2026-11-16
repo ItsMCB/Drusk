@@ -1,16 +1,23 @@
 package me.itsmcb.drusk.features.weext;
 
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
-public class WCmd extends CustomCommand {
+public class WCmd extends DruskRootCommand {
 
-    public WCmd() {
-        super("w", "", "");
+    public WCmd(@NotNull DruskContext context) {
+        super(context, "w", "Give yourself the WorldEdit wand", "", true);
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
+    protected void executeAsPlayer(@NotNull CommandContext<CommandSourceStack> ctx,
+                                   @NotNull Player player,
+                                   @NotNull VexelCommandPath path) {
         player.performCommand("/wand");
     }
 }

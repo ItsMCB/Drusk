@@ -1,49 +1,62 @@
 package me.itsmcb.drusk.features.spawn;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.FlagParser;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelFlag;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelFlags;
 import org.bukkit.Location;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class SpawnSetSCmd extends CustomCommand {
+public class SpawnSetSCmd extends DruskPlayerSubCommand {
 
-    private Drusk instance;
+    private final VexelFlags spawnFlags;
+    private final VexelArg<String> OPTIONS_ARG;
 
-    public SpawnSetSCmd(@NotNull Drusk instance) {
-        super("set","Set the spawn location","drusk.spawn.set");
-        this.instance = instance;
+    public SpawnSetSCmd(@NotNull DruskContext context) {
+        super(context, "set", "Set the spawn location", "drusk.spawn.set", "spawn");
+        this.spawnFlags = VexelFlags.builder()
+                .flag(VexelFlag.booleanFlag("center", "Snap coordinates to center of block"))
+                .build();
+        this.OPTIONS_ARG = VexelArg.builder("options", StringArgumentType.greedyString(), String.class, "Optional: [firstjoin|regular] [--center]")
+                .optional()
+                .suggests(List.of("firstjoin", "regular", "--center"))
+                .build();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        Location location = player.getLocation();
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (cmdHelper.flagExists("--center")) {
-            location.setX(location.getBlockX()+0.5);
-            location.setZ(location.getBlockZ()+0.5);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(OPTIONS_ARG);
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) {
+        Location location = player.getLocation().clone();
+        FlagParser flags = spawnFlags.parse(optionalArg(ctx, OPTIONS_ARG));
+
+        if (flags.hasFlag("center")) {
+            location.setX(location.getBlockX() + 0.5);
+            location.setZ(location.getBlockZ() + 0.5);
         }
+
+        boolean isFirstJoin = !flags.getPositionalArgs().isEmpty()
+                && flags.getPositionalArgs().getFirst().equalsIgnoreCase("firstjoin");
+
         // Check if firstjoin or regular
-        if (cmdHelper.argEquals(0,"firstjoin")) {
-            instance.getMainConfig().get().set("spawn.first-join-location", location);
-            instance.getMainConfig().save();
-            new BukkitMsgBuilder("&eSet first join spawn").send(player);
+        if (isFirstJoin) {
+            context.getSpawnService().setSpawn(true, location);
+            TextUtils.send(player, "<yellow>Set first join spawn.</yellow>");
         } else {
-            // Regular
-            player.getWorld().setSpawnLocation(location);
-            instance.getMainConfig().get().set("spawn.location", location);
-            instance.getMainConfig().save();
-            new BukkitMsgBuilder("&eSet world spawn!").send(player);
+            context.getSpawnService().setSpawn(false, location);
+            TextUtils.send(player, "<yellow>Set world spawn!</yellow>");
         }
-    }
-
-    @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return List.of("firstjoin","regular");
     }
 }

@@ -1,13 +1,13 @@
 package me.itsmcb.drusk.features.tools;
 
 import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.menuv2.MenuV2;
-import me.itsmcb.vexelcore.bukkit.api.menuv2.MenuV2Item;
+import me.itsmcb.vexelcore.bukkit.api.menu.Menu;
+import me.itsmcb.vexelcore.bukkit.api.menu.MenuButton;
+import me.itsmcb.vexelcore.bukkit.api.menu.MenuRowSize;
 import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -15,10 +15,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.util.EulerAngle;
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 
 public class ArmorStandEditorList implements Listener {
 
@@ -61,50 +57,51 @@ public class ArmorStandEditorList implements Listener {
         new BukkitMsgBuilder("&aYou selected an armor stand!").send(player);
 
 
-        MenuV2 editor = new MenuV2("Armor Stand Editor", InventoryType.CHEST,27)
-                .addItem(new MenuV2Item(Material.SMOOTH_STONE_SLAB).name("&aPlate").slot(1).leftClickAction(e -> {
+        Menu editor = new Menu(MenuRowSize.THREE, "Armor Stand Editor")
+                .clickToClose(false)
+                .addButton(1, new MenuButton(Material.SMOOTH_STONE_SLAB).name("&aPlate").leftClick(e -> {
                     armorStand.setBasePlate(!armorStand.hasBasePlate());
                 }))
-                .addItem(new MenuV2Item(Material.BONE).name("&aSize").slot(2).leftClickAction(e -> {
+                .addButton(2, new MenuButton(Material.BONE).name("&aSize").leftClick(e -> {
                     armorStand.setSmall(!armorStand.isSmall());
                 }))
-                .addItem(new MenuV2Item(Material.BONE).name("&aArms").slot(3).leftClickAction(e -> {
+                .addButton(3, new MenuButton(Material.BONE).name("&aArms").leftClick(e -> {
                     armorStand.setArms(!armorStand.hasArms());
                 }))
-                .addItem(new MenuV2Item(Material.SPIDER_EYE).name("&aVisible").slot(4).leftClickAction(e -> {
+                .addButton(4, new MenuButton(Material.SPIDER_EYE).name("&aVisible").leftClick(e -> {
                     armorStand.setVisible(!armorStand.isVisible());
                 }))
-                .addItem(new MenuV2Item(Material.FEATHER).name("&aGravity").slot(5).leftClickAction(e -> {
+                .addButton(5, new MenuButton(Material.FEATHER).name("&aGravity").leftClick(e -> {
                     armorStand.setGravity(!armorStand.hasGravity());
                 }))
-                .addItem(new MenuV2Item(Material.GLOW_INK_SAC).name("&aGlowing").slot(6).leftClickAction(e -> {
+                .addButton(6, new MenuButton(Material.GLOW_INK_SAC).name("&aGlowing").leftClick(e -> {
                     armorStand.setGlowing(!armorStand.isGlowing());
                 }))
-                .addItem(new MenuV2Item(Material.NAME_TAG).name("&aShow Name").slot(7).leftClickAction(e -> {
+                .addButton(7, new MenuButton(Material.NAME_TAG).name("&aShow Name").leftClick(e -> {
                     armorStand.setCustomNameVisible(!armorStand.isCustomNameVisible());
                 }))
-                .addItem(new MenuV2Item(Material.LEATHER_HELMET).name("&aHead Pose").slot(10).leftClickAction(e -> {
+                .addButton(10, new MenuButton(Material.LEATHER_HELMET).name("&aHead Pose").leftClick(e -> {
                     instance.getMenuManager().open(createPoseEditor(armorStand, PosePart.HEAD), player);
                 }))
-                .addItem(new MenuV2Item(Material.LEATHER_CHESTPLATE).name("&aBody Pose").slot(11).leftClickAction(e -> {
+                .addButton(11, new MenuButton(Material.LEATHER_CHESTPLATE).name("&aBody Pose").leftClick(e -> {
                     instance.getMenuManager().open(createPoseEditor(armorStand, PosePart.BODY), player);
                 }))
-                .addItem(new MenuV2Item(Material.STICK).name("&aLeft Arm Pose").slot(12).leftClickAction(e -> {
+                .addButton(12, new MenuButton(Material.STICK).name("&aLeft Arm Pose").leftClick(e -> {
                     instance.getMenuManager().open(createPoseEditor(armorStand, PosePart.LEFT_ARM), player);
                 }))
-                .addItem(new MenuV2Item(Material.STICK).name("&aRight Arm Pose").slot(13).leftClickAction(e -> {
+                .addButton(13, new MenuButton(Material.STICK).name("&aRight Arm Pose").leftClick(e -> {
                     instance.getMenuManager().open(createPoseEditor(armorStand, PosePart.RIGHT_ARM), player);
                 }))
-                .addItem(new MenuV2Item(Material.LEATHER_LEGGINGS).name("&aLeft Leg Pose").slot(14).leftClickAction(e -> {
+                .addButton(14, new MenuButton(Material.LEATHER_LEGGINGS).name("&aLeft Leg Pose").leftClick(e -> {
                     instance.getMenuManager().open(createPoseEditor(armorStand, PosePart.LEFT_LEG), player);
                 }))
-                .addItem(new MenuV2Item(Material.LEATHER_LEGGINGS).name("&aRight Leg Pose").slot(15).leftClickAction(e -> {
+                .addButton(15, new MenuButton(Material.LEATHER_LEGGINGS).name("&aRight Leg Pose").leftClick(e -> {
                     instance.getMenuManager().open(createPoseEditor(armorStand, PosePart.RIGHT_LEG), player);
                 }))
-                .addItem(new MenuV2Item(Material.CLOCK).name("&aReset Whole Body Pose").slot(16).leftClickAction(e -> {
+                .addButton(16, new MenuButton(Material.CLOCK).name("&aReset Whole Body Pose").leftClick(e -> {
                     resetAllPoses(armorStand);
                 }))
-                .addItem(new MenuV2Item(Material.RED_CONCRETE).name("&cRemove").addLore("&cIt can't be brought back once removed!").slot(22).leftClickAction(e -> {
+                .addButton(22, new MenuButton(Material.RED_CONCRETE).name("&cRemove").addLore("&cIt can't be brought back once removed!").leftClick(e -> {
                     armorStand.remove();
                     player.closeInventory();
                 }));
@@ -135,9 +132,10 @@ public class ArmorStandEditorList implements Listener {
         }
     }
 
-    private MenuV2 createPoseEditor(ArmorStand armorStand, PosePart pose) {
-        MenuV2 editor = new MenuV2(pose.getPosePart()+" Pose Editor",InventoryType.DISPENSER)
-                .addItem(new MenuV2Item(Material.GREEN_WOOL).name("&e&lAdd X").slot(0).leftClickAction(e -> {
+    private Menu createPoseEditor(ArmorStand armorStand, PosePart pose) {
+        Menu editor = new Menu(InventoryType.DISPENSER, pose.getPosePart()+" Pose Editor")
+                .clickToClose(false)
+                .addButton(0, new MenuButton(Material.GREEN_WOOL).name("&e&lAdd X").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(armorStand.getHeadPose().add(0.25,0,0));
                         case BODY -> armorStand.setBodyPose(armorStand.getBodyPose().add(0.25,0,0));
@@ -147,7 +145,7 @@ public class ArmorStandEditorList implements Listener {
                         case RIGHT_LEG -> armorStand.setRightLegPose(armorStand.getRightLegPose().add(0.25,0,0));
                     }
                 }))
-                .addItem(new MenuV2Item(Material.RED_WOOL).name("&e&lRemove X").slot(3).leftClickAction(e -> {
+                .addButton(3, new MenuButton(Material.RED_WOOL).name("&e&lRemove X").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(armorStand.getHeadPose().add(-0.25,0,0));
                         case BODY -> armorStand.setBodyPose(armorStand.getBodyPose().add(-0.25,0,0));
@@ -157,7 +155,7 @@ public class ArmorStandEditorList implements Listener {
                         case RIGHT_LEG -> armorStand.setRightLegPose(armorStand.getRightLegPose().add(-0.25,0,0));
                     }
                 }))
-                .addItem(new MenuV2Item(Material.GREEN_WOOL).name("&e&lAdd Y").slot(1).leftClickAction(e -> {
+                .addButton(1, new MenuButton(Material.GREEN_WOOL).name("&e&lAdd Y").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(armorStand.getHeadPose().add(0,0.25,0));
                         case BODY -> armorStand.setBodyPose(armorStand.getBodyPose().add(0,0.25,0));
@@ -167,7 +165,7 @@ public class ArmorStandEditorList implements Listener {
                         case RIGHT_LEG -> armorStand.setRightLegPose(armorStand.getRightLegPose().add(0,0.25,0));
                     }
                 }))
-                .addItem(new MenuV2Item(Material.RED_WOOL).name("&e&lRemove Y").slot(4).leftClickAction(e -> {
+                .addButton(4, new MenuButton(Material.RED_WOOL).name("&e&lRemove Y").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(armorStand.getHeadPose().add(0,-0.25,0));
                         case BODY -> armorStand.setBodyPose(armorStand.getBodyPose().add(0,-0.25,0));
@@ -177,7 +175,7 @@ public class ArmorStandEditorList implements Listener {
                         case RIGHT_LEG -> armorStand.setRightLegPose(armorStand.getRightLegPose().add(0,-0.25,0));
                     }
                 }))
-                .addItem(new MenuV2Item(Material.GREEN_WOOL).name("&e&lAdd Z").slot(2).leftClickAction(e -> {
+                .addButton(2, new MenuButton(Material.GREEN_WOOL).name("&e&lAdd Z").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(armorStand.getHeadPose().add(0,0,0.25));
                         case BODY -> armorStand.setBodyPose(armorStand.getBodyPose().add(0,0,0.25));
@@ -187,7 +185,7 @@ public class ArmorStandEditorList implements Listener {
                         case RIGHT_LEG -> armorStand.setRightLegPose(armorStand.getRightLegPose().add(0,0,0.25));
                     }
                 }))
-                .addItem(new MenuV2Item(Material.RED_WOOL).name("&e&lRemove Z").slot(5).leftClickAction(e -> {
+                .addButton(5, new MenuButton(Material.RED_WOOL).name("&e&lRemove Z").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(armorStand.getHeadPose().add(0,0,-0.25));
                         case BODY -> armorStand.setBodyPose(armorStand.getBodyPose().add(0,0,-0.25));
@@ -197,7 +195,7 @@ public class ArmorStandEditorList implements Listener {
                         case RIGHT_LEG -> armorStand.setRightLegPose(armorStand.getRightLegPose().add(0,0,-0.25));
                     }
                 }))
-                .addItem(new MenuV2Item(Material.CLOCK).name("&e&lReset "+pose.posePart+" Pose").slot(7).leftClickAction(e -> {
+                .addButton(7, new MenuButton(Material.CLOCK).name("&e&lReset "+pose.posePart+" Pose").leftClick(e -> {
                     switch (pose) {
                         case HEAD -> armorStand.setHeadPose(reset);
                         case BODY -> armorStand.setBodyPose(reset);

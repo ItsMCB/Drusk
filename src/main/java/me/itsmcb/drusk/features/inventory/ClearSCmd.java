@@ -1,38 +1,46 @@
 package me.itsmcb.drusk.features.inventory;
 
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
-import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class ClearSCmd extends CustomCommand {
+public class ClearSCmd extends DruskPlayerSubCommand {
 
-    public ClearSCmd() {
-        super("clear", "Clears inventory of player", "drusk.admin");
-        super.addParameter("[username]","The player whose inventory will be cleared");
+    private final VexelArg<PlayerSelectorArgumentResolver> PLAYER_ARG;
+
+    public ClearSCmd(@NotNull DruskContext context) {
+        super(context, "clear", "Clears inventory of player", "drusk.admin");
+        this.PLAYER_ARG = VexelArg.player("username", "The player whose inventory will be cleared");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (cmdHelper.argExists(0)) {
-            Player target = Bukkit.getPlayer(args[0]);
-            if (target == null) {
-                new BukkitMsgBuilder("&cThat player is offline!").send(player);
-                return;
-            }
-            target.getInventory().clear();
-            new BukkitMsgBuilder("&7Inventory of &a" + target.getName() + "&7 cleared.").send(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(PLAYER_ARG);
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) throws CommandSyntaxException {
+        PlayerSelectorArgumentResolver resolver = requireArg(ctx, PLAYER_ARG);
+        List<Player> resolved = resolver.resolve(ctx.getSource());
+        if (resolved.isEmpty()) {
+            TextUtils.send(player, "<red>That player is offline!</red>");
+            return;
         }
-    }
-
-    @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return BukkitUtils.getOnlinePlayerNames();
+        Player target = resolved.getFirst();
+        target.getInventory().clear();
+        TextUtils.send(player,
+                "<gray>Inventory of <green><player></green> cleared.</gray>",
+                Placeholder.unparsed("player", target.getName())
+        );
     }
 }

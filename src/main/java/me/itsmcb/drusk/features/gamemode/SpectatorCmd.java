@@ -1,43 +1,45 @@
 package me.itsmcb.drusk.features.gamemode;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
-import org.bukkit.Bukkit;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import org.bukkit.GameMode;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class SpectatorCmd extends CustomCommand {
+public class SpectatorCmd extends DruskPlayerSubCommand {
 
-    private final Drusk instance;
+    private final VexelArg<PlayerSelectorArgumentResolver> PLAYER_ARG;
 
-    public SpectatorCmd(Drusk instance, String commandName) {
-        super(commandName, "Switch game mode to spectator.", "drusk.gamemode.self.spectator");
-        this.instance = instance;
+    public SpectatorCmd(@NotNull DruskContext context) {
+        super(context, "spectator", "Switch game mode to spectator.", "drusk.gamemode.self.spectator");
+        this.PLAYER_ARG = VexelArg.optionalPlayer("player", "Target player (optional)");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (cmdHelper.argExists(0) && player.hasPermission("drusk.gamemode.other.spectator")) {
-            Player target = Bukkit.getPlayer(args[0]);
-            if (target == null) {
-                new BukkitMsgBuilder("&cPlayer isn't online!").send(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(PLAYER_ARG);
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) throws CommandSyntaxException {
+        PlayerSelectorArgumentResolver resolver = optionalArg(ctx, PLAYER_ARG);
+        if (resolver != null && player.hasPermission("drusk.gamemode.other.spectator")) {
+            List<Player> resolved = resolver.resolve(ctx.getSource());
+            if (resolved.isEmpty()) {
+                TextUtils.send(player, "<red>Player isn't online!</red>");
                 return;
             }
-            GamemodeFeat.setGameMode(player, GameMode.SPECTATOR, target);
+            GamemodeCmd.setGameMode(player, GameMode.SPECTATOR, resolved.getFirst());
             return;
         }
-        GamemodeFeat.setGameMode(player, GameMode.SPECTATOR, player);
-    }
-
-    @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return BukkitUtils.getOnlinePlayerNames();
+        GamemodeCmd.setGameMode(player, GameMode.SPECTATOR, player);
     }
 }

@@ -1,16 +1,38 @@
 package me.itsmcb.drusk.features.gamemode;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandNode;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
-public class GamemodeCmd extends CustomCommand {
+import java.util.List;
 
-    public GamemodeCmd(Drusk instance) {
-        super("gamemode", "", "drusk.gamemode");
-        registerSubCommand(new CreativeCmd(instance,"creative"));
-        registerSubCommand(new SurvivalCmd(instance, "survival"));
-        registerSubCommand(new AdventureCmd(instance, "adventure"));
-        registerSubCommand(new SpectatorCmd(instance, "spectator"));
+public class GamemodeCmd extends DruskRootCommand {
+
+    public GamemodeCmd(@NotNull DruskContext context) {
+        super(context, "gamemode", "Manage game mode of self and others.", "drusk.gamemode", true);
     }
 
+    @Override
+    public @NotNull List<VexelCommandNode> getChildren() {
+        return List.of(
+                new CreativeCmd(context),
+                new SurvivalCmd(context),
+                new AdventureCmd(context),
+                new SpectatorCmd(context)
+        );
+    }
+
+    public static void setGameMode(@NotNull Player playerTrying, @NotNull GameMode gameMode, @NotNull Player playerAffected) {
+        TextUtils.send(playerTrying,
+                "<gray>Set gamemode of <green><player></green> to <green><mode></green>.</gray>",
+                Placeholder.unparsed("player", playerAffected.getName()),
+                Placeholder.unparsed("mode", gameMode.name())
+        );
+        playerAffected.setGameMode(gameMode);
+    }
 }

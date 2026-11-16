@@ -1,19 +1,26 @@
 package me.itsmcb.drusk.features.status;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandNode;
+import org.jetbrains.annotations.NotNull;
 
-public class StatusCMD extends CustomCommand {
+import java.util.List;
 
-    private Drusk instance;
+public class StatusCMD extends DruskRootCommand {
 
-    public StatusCMD(Drusk instance) {
-        super("status","View the status of various server aspects","drusk.admin");
-        this.instance = instance;
-        registerSubCommand(new PlayerSCMD(instance));
-        registerSubCommand(new PlayerDataSCMD(instance));
-        registerSubCommand(new ServerSCMD(instance));
-        registerSubCommand(new JVMSCMD(instance));
-        registerSubCommand(new StorageSCmd(instance));
+    public StatusCMD(@NotNull DruskContext context) {
+        super(context, "status", "View the status of various server aspects", "drusk.admin", false);
+    }
+
+    @Override
+    public @NotNull List<VexelCommandNode> getChildren() {
+        return List.of(
+                new PlayerSCMD(context),
+                new PlayerDataSCMD(context),
+                new ServerSCMD(context),
+                new JVMSCMD(context),
+                new StorageSCmd(context)
+        );
     }
 }

@@ -1,37 +1,34 @@
 package me.itsmcb.drusk.features.spawn;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.WorldUtils;
-import org.bukkit.Location;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandNode;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
-public class SpawnCMD extends CustomCommand {
+import java.util.List;
 
-    private Drusk instance;
+public class SpawnCMD extends DruskRootCommand {
 
-    public SpawnCMD(@NotNull Drusk instance) {
-        super("spawn","Set or visit the initial area on the server.","");
-        this.instance = instance;
-        registerSubCommand(new SpawnSetSCmd(instance));
-        registerSubCommand(new SpawnPreviewSCmd(instance));
+    public SpawnCMD(@NotNull DruskContext context) {
+        super(context, "spawn", "Set or visit the initial area on the server.", "", true, "spawn");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        if (!instance.getMainConfig().get().is("spawn.location", Location.class)) {
-            new BukkitMsgBuilder("&cSpawn location not yet set!").send(player);
-            return;
-        }
-        // TODO fix world check on 1.20.1
-        Location location = (Location) instance.getMainConfig().get().get("spawn.location", Location.class);
-        if (!WorldUtils.isLoaded(location.getWorld().getName())) {
-            new BukkitMsgBuilder("&cWorld not found! Is it loaded?").send(player);
-            return;
-        }
-        player.teleport(location);
-        new BukkitMsgBuilder("&7Teleported to spawn").send(player);
+    public @NotNull List<VexelCommandNode> getChildren() {
+        return List.of(
+                new SpawnSetSCmd(context),
+                new SpawnPreviewSCmd(context)
+        );
+    }
+
+    @Override
+    protected void executeAsPlayer(@NotNull CommandContext<CommandSourceStack> ctx,
+                                   @NotNull Player player,
+                                   @NotNull VexelCommandPath path) {
+        context.getSpawnService().teleportToSpawn(player, false, true, "<gray>Teleported to spawn.</gray>");
     }
 }

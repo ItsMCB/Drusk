@@ -2,16 +2,17 @@ package me.itsmcb.drusk.features.specialitems;
 
 import me.itsmcb.drusk.Drusk;
 import me.itsmcb.vexelcore.bukkit.BukkitFeature;
-import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.jetbrains.annotations.NotNull;
 
 public class SpecialItemsFeat extends BukkitFeature {
 
-    public static NamespacedKey specialItemPlacerKey = new NamespacedKey(Bukkit.getPluginManager().getPlugin("Drusk"), "special-item-placer");
+    public static @NotNull NamespacedKey getKey(@NotNull Drusk instance) {
+        return new NamespacedKey(instance, "special-item-placer");
+    }
 
     public SpecialItemsFeat(Drusk instance) {
         super("Special Items", "Obtain special items", null, instance);
-        registerCommand(new SpecialItemsCmd(instance, specialItemPlacerKey));
-        registerListener(new SpecialItemsListener(instance, specialItemPlacerKey));
+        registerListener(new SpecialItemsListener(instance, getKey(instance)));
     }
 }

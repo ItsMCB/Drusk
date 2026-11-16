@@ -1,44 +1,67 @@
 package me.itsmcb.drusk.features.teleport;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.voyage.api.VoyageWorld;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.drusk.core.service.BackService;
+import me.itsmcb.drusk.hooks.VoyageHook;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
-import java.io.File;
+import java.util.Optional;
 
-public class BackCmd extends CustomCommand {
-    public BackCmd() {
-        super("back", "Go back to a previous location", "drusk.back");
-    }
+public class BackCmd extends DruskRootCommand {
 
-    private Drusk instance;
-
-    public BackCmd(Drusk instance) {
-        this();
-        this.instance = instance;
+    public BackCmd(@NotNull DruskContext context) {
+        super(context, "back", "Go back to a previous location", "drusk.back", true);
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        if (!instance.getLastTeleportLocation().containsKey(player.getUniqueId())) {
-            new BukkitMsgBuilder("&7You haven't teleported recently so there's nowhere to teleport you back to.").send(player);
+    protected void executeAsPlayer(@NotNull CommandContext<CommandSourceStack> ctx,
+                                   @NotNull Player player,
+                                   @NotNull VexelCommandPath path) {
+        Optional<BackService.BackLocation> lastOpt = context.getBackService().getLastLocation(player.getUniqueId());
+        if (lastOpt.isEmpty()) {
+            TextUtils.send(player, "<gray>You haven't teleported recently so there's nowhere to teleport you back to.</gray>");
             return;
         }
-        Location loc = instance.getLastTeleportLocation().get(player.getUniqueId());
-        if (!Bukkit.getWorlds().contains(loc.getWorld())) {
-            File possibleWorld = new File(Bukkit.getWorldContainer()+File.separator+loc.getWorld().getName());
-            if (!possibleWorld.exists()) {
-                new BukkitMsgBuilder("&cUh oh! The world you were about to teleport to can't be found. Was it deleted?").send(player);
-                return;
-            }
-            VoyageWorld vw = new VoyageWorld(loc.getWorld());
-            vw.load();
-            loc.setWorld(vw.getWorld());
+
+        BackService.BackLocation backLoc = lastOpt.get();
+        World loadedWorld = context.getBackService().findLoadedWorld(backLoc.worldKey());
+        if (loadedWorld != null) {
+            player.teleportAsync(backLoc.toLocation(loadedWorld));
+            return;
         }
-        player.teleport(loc);
+
+        if (VoyageHook.isAvailable()) {
+            TextUtils.send(player, "<gray>Loading previous dimension...</gray>");
+            VoyageHook.loadWorld(backLoc.worldKey()).thenAccept(worldOpt -> {
+                Bukkit.getScheduler().runTask(context.getDrusk(), () -> {
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    if (worldOpt.isEmpty()) {
+                        TextUtils.send(player, "<red>Uh oh! The world you were about to teleport to can't be found. Was it deleted?</red>");
+                        return;
+                    }
+                    player.teleportAsync(backLoc.toLocation(worldOpt.get()));
+                });
+            }).exceptionally(ex -> {
+                Bukkit.getScheduler().runTask(context.getDrusk(), () -> {
+                    if (player.isOnline()) {
+                        TextUtils.send(player, "<red>Uh oh! The world you were about to teleport to couldn't be loaded.</red>");
+                    }
+                });
+                return null;
+            });
+            return;
+        }
+
+        TextUtils.send(player, "<red>Uh oh! The world you were about to teleport to can't be found. Was it deleted?</red>");
     }
 }

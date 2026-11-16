@@ -2,11 +2,12 @@ package me.itsmcb.drusk.features.character;
 
 public enum CharacterType {
 
+    PRIVATE("Private"),
     COMMUNITY("Community"),
     MOJANG("Mojang"),
     UNKNOWN("Unknown");
 
-    private String type;
+    private final String type;
 
     CharacterType(String type) {
         this.type = type;

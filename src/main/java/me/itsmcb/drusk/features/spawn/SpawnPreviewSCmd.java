@@ -1,43 +1,37 @@
 package me.itsmcb.drusk.features.spawn;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
-import org.bukkit.Location;
-import org.bukkit.command.CommandSender;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class SpawnPreviewSCmd extends CustomCommand {
+public class SpawnPreviewSCmd extends DruskPlayerSubCommand {
 
-    private Drusk instance;
+    private final VexelArg<String> TYPE_ARG;
 
-    public SpawnPreviewSCmd(@NotNull Drusk instance) {
-        super("preview","Preview the spawn location","drusk.spawn.set");
-        this.instance = instance;
+    public SpawnPreviewSCmd(@NotNull DruskContext context) {
+        super(context, "preview", "Preview the spawn location", "drusk.spawn.set", "spawn");
+        this.TYPE_ARG = VexelArg.builder("type", StringArgumentType.word(), String.class, "Spawn type: 'firstjoin' or 'regular'")
+                .optional()
+                .suggests(List.of("firstjoin", "regular"))
+                .build();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        Location location = player.getLocation();
-        CMDHelper cmdHelper = new CMDHelper(args);
-        // Check if firstjoin or regular
-        if (cmdHelper.argEquals(0,"firstjoin")) {
-            Location loc = (Location) instance.getMainConfig().get().get("spawn.first-join-location", location);
-            player.teleport(loc);
-        } else {
-            // Regular
-            player.getWorld().setSpawnLocation(location);
-            Location loc = (Location) instance.getMainConfig().get().get("spawn.location", location);
-            player.teleport(loc);
-        }
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(TYPE_ARG);
     }
 
     @Override
-    public List<String> getAdditionalCompletions(CommandSender sender) {
-        return List.of("firstjoin","regular");
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) {
+        String type = optionalArg(ctx, TYPE_ARG);
+        boolean isFirstJoin = "firstjoin".equalsIgnoreCase(type);
+        context.getSpawnService().teleportToSpawn(player, isFirstJoin, false, true, null);
     }
 }

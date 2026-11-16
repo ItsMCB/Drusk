@@ -1,84 +1,73 @@
 package me.itsmcb.drusk.features.status;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskSenderSubCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import me.itsmcb.vexelcore.common.api.vendor.MinecraftSoftwareVendor;
 import me.itsmcb.vexelcore.common.api.vendor.MinecraftSoftwareVendorUtil;
-import net.kyori.adventure.text.event.ClickEvent;
-import org.bukkit.entity.Player;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.jetbrains.annotations.NotNull;
 
-public class ServerSCMD extends CustomCommand {
+import java.util.List;
 
-    private Drusk instance;
+public class ServerSCMD extends DruskSenderSubCommand {
 
-    public ServerSCMD(Drusk instance) {
-        super("server","View status of the server","drusk.admin");
-        this.instance = instance;
+    public ServerSCMD(@NotNull DruskContext context) {
+        super(context, "server", "View status of the server", "drusk.admin");
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        new BukkitMsgBuilder("&8&m     &7&m     &8&m     &7&m     &r&8[ &3Server Status &8]&7&m     &8&m     &7&m     &8&m     ").send(player);
-        new BukkitMsgBuilder("&8╠═ &7IP: &3"+instance.getServer().getIp())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,instance.getServer().getIp())
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Port: &3"+instance.getServer().getPort())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,instance.getServer().getPort()+"")
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Slots: &3"+instance.getServer().getOnlinePlayers().size()+"&7/&3" + instance.getServer().getMaxPlayers()).send(player);
-        new BukkitMsgBuilder("&8╠═ &7Nether: &3"+(instance.getServer().getAllowNether() ? "Enabled" : "Disabled")).send(player);
-        new BukkitMsgBuilder("&8╠═ &7The End: &3"+(instance.getServer().getAllowEnd() ? "Enabled" : "Disabled")).send(player);
-        new BukkitMsgBuilder("&8╠═ &7Version: &3"+instance.getServer().getVersion())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,instance.getServer().getVersion())
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7View Distance: &3"+instance.getServer().getViewDistance())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,instance.getServer().getViewDistance()+"")
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Default Game Mode: &3"+instance.getServer().getDefaultGameMode().name())
-                .hover("&7Click to copy")
-                .clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,instance.getServer().getDefaultGameMode().name())
-                .send(player);
-        new BukkitMsgBuilder("&8╠═ &7Whitelist: &3"+(instance.getServer().isWhitelistEnforced() ? "Enabled" : "Disabled")).send(player);
-        instance.getServer().getWhitelistedPlayers().forEach(wlp -> {
-            new BukkitMsgBuilder("&8╠══ &3"+wlp.getName()).hover("&7Click to copy").clickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,wlp.getName()).send(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of();
+    }
+
+    @Override
+    public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull CommandSender sender) {
+        Server server = context.getDrusk().getServer();
+        TextUtils.send(sender, "<dark_gray><st>     </st> <gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray>[ <dark_aqua>Server Status</dark_aqua> ]<gray><st>     </st></gray> <st>     </st> <gray><st>     </st></gray> <st>     </st></dark_gray>");
+        TextUtils.sendCopyable(sender, "IP", server.getIp());
+        TextUtils.sendCopyable(sender, "Port", String.valueOf(server.getPort()));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Slots: <dark_aqua><online></dark_aqua>/<dark_aqua><max></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("online", String.valueOf(server.getOnlinePlayers().size())),
+                Placeholder.unparsed("max", String.valueOf(server.getMaxPlayers())));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Nether: <dark_aqua><val></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("val", server.getAllowNether() ? "Enabled" : "Disabled"));
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>The End: <dark_aqua><val></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("val", server.getAllowEnd() ? "Enabled" : "Disabled"));
+        TextUtils.sendCopyable(sender, "Version", server.getVersion());
+        TextUtils.sendCopyable(sender, "View Distance", String.valueOf(server.getViewDistance()));
+        TextUtils.sendCopyable(sender, "Default Game Mode", server.getDefaultGameMode().name());
+        TextUtils.send(sender, "<dark_gray>╠═ <gray>Whitelist: <dark_aqua><val></dark_aqua></gray></dark_gray>",
+                Placeholder.unparsed("val", server.isWhitelistEnforced() ? "Enabled" : "Disabled"));
+        server.getWhitelistedPlayers().forEach(wlp -> {
+            if (wlp.getName() != null) {
+                TextUtils.send(sender,
+                        "<dark_gray>╠══ <click:copy_to_clipboard:'" + TextUtils.escapeSingleQuotes(wlp.getName()) + "'><hover:show_text:'<gray>Click to copy</gray>'><dark_aqua><name></dark_aqua></hover></click></dark_gray>",
+                        Placeholder.unparsed("name", wlp.getName()));
+            }
         });
+
         // Send vendor information
-        new BukkitMsgBuilder("&8║").send(player);
-        new BukkitMsgBuilder("&8╠ &l&3Vendor Information").send(player);
-        if (MinecraftSoftwareVendorUtil.vendorExists(instance.getServer().getName())) {
-            MinecraftSoftwareVendor vendor = MinecraftSoftwareVendorUtil.getVendorInformation(MinecraftSoftwareVendorUtil.getVendor(instance.getServer().getName()));
-            new BukkitMsgBuilder("&8╠═ &7Name: &3"+instance.getServer().getName()).send(player);
-            new BukkitMsgBuilder("&8╠═ &7Website: &3"+vendor.getWebsite())
-                    .hover("&7Click to open website")
-                    .clickEvent(ClickEvent.Action.OPEN_URL, vendor.getWebsite())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Documentation: &3"+vendor.getDocumentation())
-                    .hover("&7Click to open documentation website")
-                    .clickEvent(ClickEvent.Action.OPEN_URL, vendor.getDocumentation())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Builds (Downloads): &3"+vendor.getBuilds())
-                    .hover("&7Click to open builds website")
-                    .clickEvent(ClickEvent.Action.OPEN_URL, vendor.getBuilds())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Discord (Support): &3"+vendor.getDiscord())
-                    .hover("&7Click to open Discord")
-                    .clickEvent(ClickEvent.Action.OPEN_URL, vendor.getDiscord())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Source: &3"+vendor.getSource())
-                    .hover("&7Click to open source code")
-                    .clickEvent(ClickEvent.Action.OPEN_URL, vendor.getSource())
-                    .send(player);
-            new BukkitMsgBuilder("&8╠═ &7Report Issue: &3"+vendor.getIssues())
-                    .hover("&7Click to open issue tracker")
-                    .clickEvent(ClickEvent.Action.OPEN_URL, vendor.getIssues())
-                    .send(player);
+        TextUtils.send(sender, "<dark_gray>║</dark_gray>");
+        TextUtils.send(sender, "<dark_gray>╠ <dark_aqua><bold>Vendor Information</bold></dark_aqua></dark_gray>");
+        if (MinecraftSoftwareVendorUtil.vendorExists(server.getName())) {
+            MinecraftSoftwareVendor vendor = MinecraftSoftwareVendorUtil.getVendorInformation(MinecraftSoftwareVendorUtil.getVendor(server.getName()));
+            TextUtils.send(sender, "<dark_gray>╠═ <gray>Name: <dark_aqua><name></dark_aqua></gray></dark_gray>",
+                    Placeholder.unparsed("name", server.getName()));
+            TextUtils.sendUrl(sender, "Website", vendor.getWebsite(), "Click to open website");
+            TextUtils.sendUrl(sender, "Documentation", vendor.getDocumentation(), "Click to open documentation website");
+            TextUtils.sendUrl(sender, "Builds (Downloads)", vendor.getBuilds(), "Click to open builds website");
+            TextUtils.sendUrl(sender, "Discord (Support)", vendor.getDiscord(), "Click to open Discord");
+            TextUtils.sendUrl(sender, "Source", vendor.getSource(), "Click to open source code");
+            TextUtils.sendUrl(sender, "Report Issue", vendor.getIssues(), "Click to open issue tracker");
         } else {
-            new BukkitMsgBuilder("&8╠═ &7Type: &3"+instance.getServer().getName()).send(player);
+            TextUtils.send(sender, "<dark_gray>╠═ <gray>Type: <dark_aqua><name></dark_aqua></gray></dark_gray>",
+                    Placeholder.unparsed("name", server.getName()));
         }
     }
 }

@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'me.itsmcb'
-version = '1.0-SNAPSHOT'
+version = '2.0-SNAPSHOT'
 
 repositories {
     mavenCentral()
@@ -14,9 +14,7 @@ repositories {
     maven { url 'https://oss.sonatype.org/content/groups/public/' }
     maven { url 'https://repo.helpch.at/releases/' } // PAPI
     maven { url "https://maven.playpro.com/" } // CoreProtect
-    //maven { url "https://maven.enginehub.org/repo/" } // FAWE
     maven { url "https://repo.opencollab.dev/main/" } // Geyser
-    maven { url 'https://jitpack.io' } // JitPack - Todo remove?
     maven {
         name = 'citizens-repo'
         url = 'https://maven.citizensnpcs.co/repo'
@@ -25,7 +23,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT' // Paper
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.+' // Paper
     compileOnly('net.citizensnpcs:citizens-main:2.0.30-SNAPSHOT') { // Citizens
         exclude group: '*', module: '*'
     }
@@ -33,31 +31,26 @@ dependencies {
     compileOnly 'me.clip:placeholderapi:2.11.6' // PAPI
     compileOnly "net.coreprotect:coreprotect:22.4" // CoreProtect
     compileOnly 'net.luckperms:api:5.4' // LuckPerms
-    implementation 'com.github.koca2000:NoteBlockAPI:1.6.1' // NoteBlock API
-    implementation(platform("com.intellectualsites.bom:bom-1.18.x:1.20")) // FAWE
-    compileOnly("com.fastasyncworldedit:FastAsyncWorldEdit-Core") // FAWE
-    compileOnly("com.fastasyncworldedit:FastAsyncWorldEdit-Bukkit") // FAWE
     compileOnly files('/home/martin/Repos/VexelCore/bukkit/build/libs/VexelCore-Bukkit-1.0.1-SNAPSHOT.jar') // VexelCore
     compileOnly files('/home/martin/Repos/Voyage/build/libs/Voyage-1.0-SNAPSHOT.jar') // Voyage
-    implementation 'com.fasterxml.jackson.core:jackson-core:2.18.2' // Jackson
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2' // Jackson
-    implementation 'com.fasterxml.jackson.core:jackson-annotations:2.18.2' // Jackson
     compileOnly('org.geysermc.floodgate:api:2.2.3-SNAPSHOT') // Geyser Floodgate
-    implementation("net.dv8tion:JDA:5.2.2") // Discord Bot JDA
+    compileOnly("net.dv8tion:JDA:5.2.2") // Discord Bot JDA (loaded at runtime by DruskLoader)
 }
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = 25
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-parameters')
 }
 
 processResources {
-    filesMatching('plugin.yml') {
+    filesMatching('paper-plugin.yml') {
         expand project.properties
     }
 }

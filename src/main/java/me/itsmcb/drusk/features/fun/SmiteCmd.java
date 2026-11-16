@@ -1,66 +1,73 @@
 package me.itsmcb.drusk.features.fun;
 
-import me.itsmcb.drusk.Drusk;
-import me.itsmcb.vexelcore.bukkit.api.command.CustomCommand;
-import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
-import me.itsmcb.vexelcore.bukkit.api.utils.BukkitUtils;
-import me.itsmcb.vexelcore.common.api.command.CMDHelper;
-import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import me.itsmcb.drusk.DruskContext;
+import me.itsmcb.drusk.core.command.DruskRootCommand;
+import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
+import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class SmiteCmd extends CustomCommand {
+public class SmiteCmd extends DruskRootCommand {
 
-    private Drusk instance;
+    private final VexelArg<PlayerSelectorArgumentResolver> PLAYER_ARG;
+    private final VexelArg<Integer> AMOUNT_ARG;
 
-    public SmiteCmd(Drusk instance) {
-        super("smite", "Summon lighting upon a player.", "drusk.smite");
-        this.instance = instance;
+    public SmiteCmd(@NotNull DruskContext context) {
+        super(context, "smite", "Summon lightning upon a player.", "drusk.smite", true);
+        this.PLAYER_ARG = VexelArg.player("player", "Target online player");
+        this.AMOUNT_ARG = VexelArg.builder("amount", IntegerArgumentType.integer(1, 100), Integer.class, "Number of lightning strikes")
+                .optional()
+                .suggests(List.of("1", "3", "5", "10"))
+                .build();
     }
 
     @Override
-    public void executeAsPlayer(Player player, String[] args) {
-        CMDHelper cmdHelper = new CMDHelper(args);
-        if (cmdHelper.argNotExists(0)) {
-            error(player);
+    public @NotNull List<VexelArg<?>> getArguments() {
+        return List.of(PLAYER_ARG, AMOUNT_ARG);
+    }
+
+    @Override
+    protected void executeAsPlayer(@NotNull CommandContext<CommandSourceStack> ctx,
+                                   @NotNull Player player,
+                                   @NotNull VexelCommandPath path) throws CommandSyntaxException {
+        PlayerSelectorArgumentResolver resolver = requireArg(ctx, PLAYER_ARG);
+        List<Player> resolved = resolver.resolve(ctx.getSource());
+        if (resolved.isEmpty() || !resolved.getFirst().isOnline()) {
+            TextUtils.send(player, "<red>Please provide an online player target argument.</red>");
             return;
         }
-        Player targetPlayer = Bukkit.getPlayer(args[0]);
-        if (targetPlayer == null || !targetPlayer.isOnline()) {
-            System.out.println(targetPlayer == null);
-            System.out.println(!targetPlayer.isOnline());
-            error(player);
-            return;
-        }
-        AtomicInteger strikes = new AtomicInteger(1);
-        if (cmdHelper.argExists(1) && cmdHelper.isInt(1)) {
-            strikes.set(Integer.parseInt(args[1]));
-        }
-        new BukkitMsgBuilder("&d"+targetPlayer.getName()+" &7is feeling your wrath!").send(player);
+
+        Player targetPlayer = resolved.getFirst();
+        Integer amountArg = optionalArg(ctx, AMOUNT_ARG);
+        AtomicInteger strikes = new AtomicInteger(amountArg != null ? amountArg : 1);
+
+        TextUtils.send(player,
+                "<light_purple><player></light_purple> <gray>is feeling your wrath!</gray>",
+                Placeholder.unparsed("player", targetPlayer.getName())
+        );
+
         BukkitRunnable runnable = new BukkitRunnable() {
             @Override
             public void run() {
-                if (strikes.get() > 0) {
-                    targetPlayer.getWorld().strikeLightningEffect(targetPlayer.getLocation());
-                    strikes.set(strikes.get()-1);
-                } else {
+                if (!targetPlayer.isOnline() || strikes.get() <= 0) {
                     cancel();
+                    return;
                 }
+                targetPlayer.getWorld().strikeLightningEffect(targetPlayer.getLocation());
+                strikes.decrementAndGet();
             }
         };
-        runnable.runTaskTimer(instance, 0L, 2L);
-    }
-
-    private void error(Player player) {
-        new BukkitMsgBuilder("&cPlease provide an online player target argument.").send(player);
-    }
-
-    @Override
-    public List<String> getCompletions(CommandSender sender) {
-        return BukkitUtils.getOnlinePlayerNames();
+        runnable.runTaskTimer(context.getDrusk(), 0L, 2L);
     }
 }

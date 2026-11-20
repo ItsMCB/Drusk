@@ -1,73 +1,127 @@
 package me.itsmcb.drusk.features.firework;
 
-import org.bukkit.configuration.serialization.ConfigurationSerializable;
-import org.bukkit.configuration.serialization.SerializableAs;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.Base64;
+import java.util.Objects;
 import java.util.UUID;
 
-@SerializableAs("CustomFirework")
-public class CustomFirework implements ConfigurationSerializable {
+public class CustomFirework {
 
-    private ItemStack item;
-    private UUID creator;
-    private boolean isPrivate = true;
-    private String name;
+    private final UUID id;
+    private final ItemStack item;
+    private final UUID creator;
+    private @Nullable String creatorName;
+    private boolean isPrivate;
+    private @Nullable String name;
+    private final long createdAt;
+    private long updatedAt;
 
-    public CustomFirework(ItemStack item) {
-        this.item = item;
-    }
-
-    public CustomFirework(ItemStack item, UUID creator, boolean isPrivate, String name) {
-        this.item = item;
+    public CustomFirework(@NotNull UUID id,
+                          @NotNull ItemStack item,
+                          @NotNull UUID creator,
+                          @Nullable String creatorName,
+                          boolean isPrivate,
+                          @Nullable String name,
+                          long createdAt,
+                          long updatedAt) {
+        this.id = id;
+        this.item = item.clone();
         this.creator = creator;
+        this.creatorName = creatorName;
         this.isPrivate = isPrivate;
-        this.name = name;
+        this.name = (name != null && !name.isBlank()) ? name.trim() : null;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
-    public ItemStack getItem() {
-        return item;
+    /**
+     * Copy constructor used to create thread-safe snapshots for async database persistence.
+     */
+    public CustomFirework(@NotNull CustomFirework other) {
+        this(
+                other.id,
+                other.item,
+                other.creator,
+                other.creatorName,
+                other.isPrivate,
+                other.name,
+                other.createdAt,
+                other.updatedAt
+        );
     }
 
-    public UUID getCreator() {
+    public @NotNull UUID getId() {
+        return id;
+    }
+
+    public @NotNull ItemStack getItem() {
+        return item.clone();
+    }
+
+    public @NotNull UUID getCreator() {
         return creator;
+    }
+
+    public @Nullable String getCreatorName() {
+        return creatorName;
+    }
+
+    public void setCreatorName(@Nullable String creatorName) {
+        this.creatorName = creatorName;
+        this.updatedAt = System.currentTimeMillis();
     }
 
     public boolean isPrivate() {
         return isPrivate;
     }
 
-    public String getName() {
+    public void setIsPrivate(boolean isPrivate) {
+        this.isPrivate = isPrivate;
+        this.updatedAt = System.currentTimeMillis();
+    }
+
+    public @Nullable String getName() {
         return name;
     }
 
-    public void setIsPrivate(boolean isPrivate) {
-        this.isPrivate = isPrivate;
+    public void setName(@Nullable String name) {
+        this.name = (name != null && !name.isBlank()) ? name.trim() : null;
+        this.updatedAt = System.currentTimeMillis();
     }
 
-    public void setName(String name) {
-        this.name = name;
+    public long getCreatedAt() {
+        return createdAt;
+    }
+
+    public long getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public static @NotNull String serializeItem(@NotNull ItemStack item) {
+        return Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(new ItemStack[]{item}));
+    }
+
+    public static @Nullable ItemStack deserializeItem(@Nullable String base64) {
+        if (base64 == null || base64.isBlank()) {
+            return null;
+        }
+        byte[] bytes = Base64.getDecoder().decode(base64);
+        ItemStack[] items = ItemStack.deserializeItemsFromBytes(bytes);
+        return items.length > 0 ? items[0] : null;
     }
 
     @Override
-    public @NotNull Map<String, Object> serialize() {
-        LinkedHashMap<String, Object> map = new LinkedHashMap<>();
-        map.put("item",item);
-        map.put("creator",creator.toString());
-        map.put("private",isPrivate);
-        map.put("name",name);
-        return map;
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof CustomFirework other)) return false;
+        return Objects.equals(id, other.id);
     }
 
-    public static CustomFirework deserialize(Map<String, Object> map) {
-        return new CustomFirework(
-                (ItemStack) map.get("item"),
-                UUID.fromString((String) map.get("creator")),
-                (boolean) map.get("private"),
-                (String) map.get("name")
-        );
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
     }
 }

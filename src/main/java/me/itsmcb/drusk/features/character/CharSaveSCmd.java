@@ -5,8 +5,6 @@ import com.mojang.brigadier.context.CommandContext;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import me.itsmcb.drusk.DruskContext;
 import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
-import me.itsmcb.drusk.core.service.NicknameService;
-import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
 import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -34,12 +32,7 @@ public class CharSaveSCmd extends DruskPlayerSubCommand {
     @Override
     public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) {
         String rawName = requireArg(ctx, NAME_ARG);
-        String sanitizedName = NicknameService.sanitizeForPermissions(player, rawName);
-        if (!NicknameService.isValidNickname(sanitizedName)) {
-            TextUtils.send(player, "<red>Character name must be between 1 and 25 visible characters!</red>");
-            return;
-        }
         String description = optionalArg(ctx, DESCRIPTION_ARG);
-        CharacterCmd.saveCurrentAsCharacter(context, player, sanitizedName, description, false, null);
+        context.getCharacterService().saveCurrentAsCharacter(player, rawName, description, false, null, null);
     }
 }

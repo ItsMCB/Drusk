@@ -1,7 +1,6 @@
 package me.itsmcb.drusk.core.service;
 
 import me.itsmcb.drusk.Drusk;
-import me.itsmcb.drusk.features.nickname.Nickname;
 import me.itsmcb.vexelcore.bukkit.VexelCoreBukkitAPI;
 import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
 import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
@@ -11,20 +10,16 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 public class NicknameService {
 
-    public static final String SAVE_ROUTE = "nicknames";
-
     private final Drusk instance;
+    private final CharacterService characterService;
 
-    public NicknameService(@NotNull Drusk instance) {
+    public NicknameService(@NotNull Drusk instance, @NotNull CharacterService characterService) {
         this.instance = instance;
+        this.characterService = characterService;
     }
 
     public static boolean isValidNickname(@Nullable String input) {
@@ -63,34 +58,19 @@ public class NicknameService {
         return false;
     }
 
-    public @NotNull Map<UUID, String> getNicknames() {
-        List<?> raw = instance.getCharacters().get().getList(SAVE_ROUTE);
-        Map<UUID, String> nicknamesMap = new HashMap<>();
-        if (raw == null) {
-            return nicknamesMap;
-        }
-        for (Object obj : raw) {
-            if (obj instanceof Nickname nn && nn.getPlayer() != null && nn.getName() != null) {
-                nicknamesMap.put(nn.getPlayer(), nn.getName());
-            }
-        }
-        return nicknamesMap;
-    }
-
     public @Nullable String getNickname(@NotNull UUID uuid) {
-        return getNicknames().get(uuid);
+        return characterService.getPlayerProfile(uuid)
+                .map(CharacterService.PlayerProfile::nickname)
+                .orElse(null);
     }
 
     public void setNickname(@NotNull UUID uuid, @Nullable String nickname) {
-        Map<UUID, String> nicknames = getNicknames();
-        nicknames.remove(uuid);
-        if (nickname != null && !nickname.equalsIgnoreCase("reset") && !nickname.isBlank()) {
-            nicknames.put(uuid, nickname);
-        }
-        List<Nickname> nicksToSave = new ArrayList<>();
-        nicknames.forEach((u, s) -> nicksToSave.add(new Nickname(u, s)));
-        instance.getCharacters().get().set(SAVE_ROUTE, nicksToSave);
-        instance.getCharacters().save();
+        setNickname(uuid, nickname, null);
+    }
+
+    public void setNickname(@NotNull UUID uuid, @Nullable String nickname, @Nullable UUID activeCharacterId) {
+        String cleanNick = (nickname != null && !nickname.isBlank()) ? nickname : null;
+        characterService.setProfileNickname(uuid, cleanNick, activeCharacterId);
 
         Player online = Bukkit.getPlayer(uuid);
         if (online != null && online.isOnline()) {
@@ -98,8 +78,13 @@ public class NicknameService {
         }
     }
 
+    public void clearNickname(@NotNull UUID uuid) {
+        setNickname(uuid, null, null);
+    }
+
     public void applyDisplayName(@NotNull Player player) {
         if (!instance.getMainConfig().get().getBoolean("character.apply-display-name", true)) {
+            player.displayName(Component.text(player.getName()));
             return;
         }
         String nick = getNickname(player.getUniqueId());

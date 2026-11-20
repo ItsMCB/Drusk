@@ -52,12 +52,11 @@ Modular core feature suite for Paper 26.3 servers featuring an interactive chara
 1. Install **VexelCore** into your server's `plugins/` directory.
 2. Download `Drusk.jar` and place it into `plugins/`.
 3. Start the server. Drusk automatically initializes `plugins/Drusk/` with:
-   - `config.yml`: Main feature toggles and server event settings
-   - `costumes.yml`: Built-in skin packs and custom saved skins
-   - `characters.yml`: Saved personal/community characters, nicknames, and active player skins
-   - `fireworks.yml`: Saved personal and public custom fireworks
+   - `config.yml`: Main feature toggles, character/firework limits, and server event settings
+   - `costumes.yml`: Built-in skin packs
+   - `drusk.db`: Embedded SQLite database (WAL mode) storing saved personal/community characters, nicknames, active skins, and custom fireworks
    - `texts/`: Directory for YAML virtual book files (opened via `/opentext`)
-   - `skins/`: Output directory for `.png` textures exported via `/skin save`
+   - `skins/`: Output directory for `.png` textures exported via `/skin export`
 
 ---
 
@@ -95,7 +94,7 @@ Modular core feature suite for Paper 26.3 servers featuring an interactive chara
 
 | Command | Description | Permission |
 | :--- | :--- | :--- |
-| `/drusk reload` | Reloads `config.yml`, `costumes.yml`, `fireworks.yml`, `characters.yml`, `texts/`, features, and online display names. | `drusk.admin` |
+| `/drusk reload` | Reloads `config.yml`, `costumes.yml`, SQLite caches, `texts/`, features, and online display names. | `drusk.admin` |
 
 ---
 
@@ -109,18 +108,18 @@ Modular core feature suite for Paper 26.3 servers featuring an interactive chara
 | `/char reset` | Resets your nickname and skin customization back to your default Mojang profile. | `drusk.character` |
 | `/nick [nickname\|reset]` | Opens the Nickname Editor dialog, sets a new nickname (`1–25` visible characters), or resets it. | `drusk.character` |
 | `/nick for <player> <nickname\|reset>` | Changes or resets another online player's nickname. | `drusk.character.others` |
-| `/skin` *(or `/skin select`)* | Opens the Skin Packs dialog to browse built-in and saved skin packs. | `drusk.skin` |
+| `/skin` *(or `/skin select`)* | Opens the Skin Packs dialog to browse built-in packs and saved/community character skins. | `drusk.skin` |
 | `/skin copy target` | Copies the skin of the player or NPC in your crosshair (up to 7 blocks). | `drusk.skin` |
 | `/skin copy online [player]` | Copies an online player's skin (or opens a player selector dialog if omitted). | `drusk.skin` |
 | `/skin copy username <username\|uuid>` | Fetches and applies a skin by Minecraft username or UUID. | `drusk.skin` |
 | `/skin copy hand` | Copies the skin texture and signature from a `PLAYER_HEAD` held in your main hand. | `drusk.skin` |
 | `/skin cached` | Opens a paginated dialog of all player skins cached by VexelCore. | `drusk.skin` |
-| `/skin save <name> [description]` | Saves your current skin to `costumes.yml` and exports `<name>.png` to `plugins/Drusk/skins/`. | `drusk.skin.save` |
+| `/skin export <name>` | Exports your current skin texture as `<name>.png` to `plugins/Drusk/skins/`. | `drusk.skin.export` |
 | `/skin reset` | Restores your default Mojang skin. | `drusk.skin` |
 
 #### Additional Character Permissions
 - `drusk.character.color` *(or `drusk.admin`)*: Allows using `&` color/formatting codes in nicknames and character names.
-- `drusk.character.skin` *(or `drusk.skin`)*: Unlocks the Skin Editor inside `/char` and applies character skins when equipping presets.
+- `drusk.character.skin` *(or `drusk.skin` / `drusk.admin`)*: Applies character preset skins when equipping presets (while `drusk.skin` unlocks `/skin` and the Skin Editor inside `/char`).
 
 ---
 
@@ -200,16 +199,16 @@ Modular core feature suite for Paper 26.3 servers featuring an interactive chara
 ## 🛠️ Interactive Features & Server Events
 
 ### Character & Skin Persistence
-- **Unified Character Presets (`/char`):** Players can combine a custom nickname and skin into a named character preset, keep it private under **Your Characters**, or publish it to **Community Characters** (searchable by name, description, or creator).
+- **Unified Character Presets (`/char`):** Players can combine a custom nickname and skin into a named character preset, keep it private under **Your Characters**, or publish it to **Community Characters** (searchable by name, description, or creator). Presets can be equipped in full (nickname + skin) or skin-only (from `/char` or `/skin`).
 - **Built-in Costume Packs:** `costumes.yml` ships with curated skin categories including *Random*, *Materials*, *Special*, *Legacy Console Default*, *Summer of Arcade*, *Skin Pack One*, *Skin Pack Two*, and *Our Gift to You*.
-- **Relog Persistence:** When `character.persist-skin-on-relog` is enabled in `config.yml`, Drusk automatically restores a player's active custom skin upon joining.
-- **Impersonation Protection:** Players without `drusk.admin` are prevented from setting a nickname that matches another online or cached player's username.
+- **Relog Persistence:** When `character.persist-skin-on-relog` is enabled in `config.yml`, Drusk automatically restores a permitted player's active custom skin upon joining.
+- **Impersonation Protection:** Players without `drusk.admin` are prevented from setting a nickname or saving a character that matches another online or cached player's username.
 
 ### Firework Designer
 Accessible via `/fw`, the Firework Designer provides a dialog-driven rocket studio:
 - **Create or Modify:** Build a new rocket stack from scratch or load the `FIREWORK_ROCKET` currently in your main hand.
 - **Flight Power & Effects:** Configure flight power (`0–10`) and up to 11 explosion effects per rocket (shape, flicker, trail, initial colors, and fade colors using preset dyes or custom `#RRGGBB` hex codes).
-- **Personal & Public Saves:** Save up to 30 personal firework presets in `fireworks.yml` and toggle them between **Private** and **Public** so other players on the server can browse and obtain copies.
+- **Personal & Public Saves:** Save personal firework presets in `drusk.db` (configurable limit via `firework.max-saved-per-player`, default `30`) and toggle them between **Private** and **Public** so other players on the server can browse and obtain copies.
 
 ### Special Builder Items
 Running `/specialitems` opens a menu containing specialized building blocks and tools:
@@ -285,6 +284,10 @@ spawn:
 character:
   apply-display-name: true
   persist-skin-on-relog: true
+  max-saved-per-player: 30
+
+firework:
+  max-saved-per-player: 30
 
 messaging:
   enabled: false
@@ -328,8 +331,8 @@ When **PlaceholderAPI** is installed, Drusk automatically registers the `drusk` 
 
 | Placeholder | Output When Nicknamed | Output Without Nickname |
 | :--- | :--- | :--- |
-| `%drusk_nickname_or_playername%` | `~<nickname>` | `<player_name>` |
-| `%drusk_nickname_or_playername_context%` | `~<nickname> (<player_name>)` | `<player_name>` |
+| `%drusk_nickname_or_playername%` | `~<nickname>&r` | `<player_name>` |
+| `%drusk_nickname_or_playername_context%` | `~<nickname>&r (<player_name>)` | `<player_name>` |
 
 ### Developer API & Events
 

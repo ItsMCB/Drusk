@@ -5,13 +5,17 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import libs.dev.dejvokep.boostedyaml.block.implementation.Section;
 import me.itsmcb.drusk.DruskContext;
 import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.drusk.features.character.Character;
 import me.itsmcb.vexelcore.bukkit.api.dialog.VexelButtonDialog;
 import me.itsmcb.vexelcore.bukkit.api.dialog.VexelPaginatedDialog;
 import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
 import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
 import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
 import me.itsmcb.vexelcore.bukkit.api.utils.PlayerUtils;
+import me.itsmcb.vexelcore.common.api.HeadTexture;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,7 +53,14 @@ public class SelectSCmd extends DruskPlayerSubCommand {
         List<DruskCostume> special = readCostumes(category, "special");
         List<DruskCostume> summerOfArcade = readCostumes(category, "legacy_console_summer_of_arcade");
         List<DruskCostume> skinPackTwo = readCostumes(category, "legacy_console_skin_pack_two");
-        List<DruskCostume> saved = readCostumes(category, "saved");
+
+        // Character Skins (unified with /char)
+        List<Character> yourChars = context.getCharacterService().getCharactersByCreator(player.getUniqueId()).stream()
+                .filter(Character::hasValidSkin)
+                .toList();
+        List<Character> communityChars = context.getCharacterService().getCommunityCharacters().stream()
+                .filter(Character::hasValidSkin)
+                .toList();
 
         // Main Menu Icons
         String amongUsCharacter = "ewogICJ0aW1lc3RhbXAiIDogMTY3OTgwNjU3NzgzNywKICAicHJvZmlsZUlkIiA6ICI3ODEwY2MzZWJmZjU0MmZjOTM4OTQ2YmZiODE3OWM2YSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNdmFyYyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS80NGIyNDY4NGQyZGFkZTBhMDYwMTdlNzI5M2M5ZTdlNjRhNTlhNmQ2YWU2M2ExMTA3MmMwNzhhMDUyYWFjM2Q2IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=";
@@ -88,12 +99,73 @@ public class SelectSCmd extends DruskPlayerSubCommand {
         selectMenu.addButton(ChatUtils.makeHeadLabel(gift, "&aOur Gift to You"), "&7Bedrock Marketplace &8| &757Digital",
                 p -> openSkinPack(context, p, "&8Our Gift to You", ourGiftToYou, returnToPacks));
 
-        if (!saved.isEmpty()) {
-            selectMenu.addButton(ChatUtils.makeHeadLabel(saved.getFirst().getValue(), "&aSaved Skins"), "&7Custom saved skins",
-                    p -> openSkinPack(context, p, "&8Saved Skins", saved, returnToPacks));
-        }
+        Component yourCharsIcon = !yourChars.isEmpty()
+                ? ChatUtils.makeHeadLabel(yourChars.getFirst().getSkinValue(), "&aYour Characters &7(" + yourChars.size() + ")")
+                : ChatUtils.makeLabel(Material.PLAYER_HEAD, "&aYour Characters &7(0)");
+        selectMenu.addButton(
+                yourCharsIcon,
+                "&7Wear a skin from your saved characters\n&7(Keeps your current nickname)\n\n&3➤ &7Click to browse",
+                p -> openCharacterSkinPack(
+                        context,
+                        p,
+                        "&8Your Character Skins",
+                        "&7You haven't saved any characters yet. Use &f/char &7to save your current skin!",
+                        yourChars,
+                        false,
+                        returnToPacks
+                )
+        );
+
+        selectMenu.addButton(
+                ChatUtils.makeLabel(HeadTexture.CLASSIC_GLOBE, "&aCommunity Characters &7(" + communityChars.size() + ")"),
+                "&7Wear a skin from community characters\n&7(Keeps your current nickname)\n\n&3➤ &7Click to browse",
+                p -> openCharacterSkinPack(
+                        context,
+                        p,
+                        "&8Community Character Skins",
+                        "&7No community characters with skins have been published yet.",
+                        communityChars,
+                        true,
+                        returnToPacks
+                )
+        );
 
         selectMenu.open(player);
+    }
+
+    private static void openCharacterSkinPack(@NotNull DruskContext context,
+                                              @NotNull Player player,
+                                              @NotNull String title,
+                                              @NotNull String emptyMessage,
+                                              @NotNull List<Character> characters,
+                                              boolean includeCreator,
+                                              @NotNull Consumer<Player> parentAction) {
+        new VexelPaginatedDialog<>(context.getDrusk(), title, characters)
+                .setEmptyMessage(emptyMessage)
+                .setParent(parentAction)
+                .setColumns(2)
+                .setItemsPerPage(50)
+                .setRenderer(character -> {
+                    String texture = character.getSkinValue();
+                    StringBuilder tooltip = new StringBuilder();
+                    if (character.getDescription() != null && !character.getDescription().isBlank()) {
+                        tooltip.append("&7").append(character.getDescription()).append("&r\n");
+                    }
+                    if (includeCreator) {
+                        String creatorName = context.getCharacterService().resolveCreatorName(character);
+                        tooltip.append("&7Creator: &3").append(creatorName).append("\n");
+                    }
+                    if (!tooltip.isEmpty()) {
+                        tooltip.append("\n");
+                    }
+                    tooltip.append("&7Click to apply skin only (keeps nickname)");
+                    return VexelPaginatedDialog.ButtonEntry.of(
+                            ChatUtils.makeHeadLabel(texture, "&a" + character.getName()),
+                            tooltip.toString(),
+                            p -> context.getCharacterService().equipCharacterSkinOnly(p, character)
+                    );
+                })
+                .open(player);
     }
 
     private static void openSkinPack(@NotNull DruskContext context,
@@ -105,7 +177,7 @@ public class SelectSCmd extends DruskPlayerSubCommand {
                 .setEmptyMessage("&7No skins found in this pack.")
                 .setParent(parentAction)
                 .setColumns(2)
-                .setItemsPerPage(12)
+                .setItemsPerPage(50)
                 .setRenderer(costume -> {
                     String tooltip = (costume.hasDescription() ? costume.getDescription() + "\n\n" : "")
                             + "&7Click to apply skin";

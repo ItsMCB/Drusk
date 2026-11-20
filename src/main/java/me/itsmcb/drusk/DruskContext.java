@@ -1,5 +1,6 @@
 package me.itsmcb.drusk;
 
+import me.itsmcb.drusk.core.database.DruskDatabaseService;
 import me.itsmcb.drusk.core.service.BackService;
 import me.itsmcb.drusk.core.service.CharacterService;
 import me.itsmcb.drusk.core.service.FireworkService;
@@ -34,19 +35,15 @@ public class DruskContext extends AbstractVexelContext {
         return drusk.getCostumes();
     }
 
-    public @NotNull BoostedConfig getFireworks() {
-        return drusk.getFireworks();
-    }
-
-    public @NotNull BoostedConfig getCharacters() {
-        return drusk.getCharacters();
-    }
-
     public boolean isFeatureEnabled(@Nullable String configRoute) {
         if (configRoute == null || configRoute.isBlank()) {
             return true;
         }
         return drusk.getMainConfig().get().getBoolean(configRoute + ".enabled", false);
+    }
+
+    public @NotNull DruskDatabaseService getDatabaseService() {
+        return requireService(DruskDatabaseService.class);
     }
 
     public @NotNull MenuManager getMenuManager() {

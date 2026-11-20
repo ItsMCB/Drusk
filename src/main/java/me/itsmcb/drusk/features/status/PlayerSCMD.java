@@ -56,8 +56,30 @@ public class PlayerSCMD extends DruskSenderSubCommand {
         FlagParser flags = playerFlags.parse(optionalArg(ctx, FLAGS_ARG));
         boolean full = flags.hasFlag("full");
 
+        // Resolve online or locally-cached players immediately; push uncached Mojang lookups off the main thread
+        Player exactOnline = Bukkit.getPlayerExact(targetName);
+        OfflinePlayer cachedOffline = exactOnline != null ? exactOnline : Bukkit.getOfflinePlayerIfCached(targetName);
+        if (cachedOffline != null) {
+            displayPlayerStatus(sender, cachedOffline, targetName, full);
+            return;
+        }
+
+        Bukkit.getScheduler().runTaskAsynchronously(context.getDrusk(), () -> {
+            OfflinePlayer resolved = Bukkit.getOfflinePlayer(targetName);
+            Bukkit.getScheduler().runTask(context.getDrusk(), () -> {
+                if (sender instanceof Player p && !p.isOnline()) {
+                    return;
+                }
+                displayPlayerStatus(sender, resolved, targetName, full);
+            });
+        });
+    }
+
+    private void displayPlayerStatus(@NotNull CommandSender sender,
+                                     @NotNull OfflinePlayer selectedPlayer,
+                                     @NotNull String targetName,
+                                     boolean full) {
         // Offline data
-        OfflinePlayer selectedPlayer = Bukkit.getOfflinePlayer(targetName);
         String resolvedName = selectedPlayer.getName() != null ? selectedPlayer.getName() : targetName;
         String playtime = TimeUtils.formatSecondsToTime(selectedPlayer.getStatistic(Statistic.TOTAL_WORLD_TIME) / 20);
 
@@ -73,7 +95,7 @@ public class PlayerSCMD extends DruskSenderSubCommand {
             // VexelCore cached player data (async)
             VexelCoreBukkitAPI.getCacheManager().getCachedPlayer(selectedPlayer.getUniqueId())
                     .thenAccept(cachedPlayer -> Bukkit.getScheduler().runTask(context.getPlugin(), () -> {
-                        if (cachedPlayer == null) {
+                        if (cachedPlayer == null || (sender instanceof Player p && !p.isOnline())) {
                             return;
                         }
                         TextUtils.send(sender, "<dark_gray>║</dark_gray>");
@@ -130,6 +152,9 @@ public class PlayerSCMD extends DruskSenderSubCommand {
                     List<String[]> interactionLookup = coreProtectAPI.performLookup(2630000, Collections.singletonList(resolvedName), null, null, null, Arrays.asList(2), 0, null);
 
                     Bukkit.getScheduler().runTask(context.getPlugin(), () -> {
+                        if (sender instanceof Player p && !p.isOnline()) {
+                            return;
+                        }
                         sendCoreProtectHeader(sender, "Blocks Broken", resolvedName);
                         sendCoreProtectLookupFormatted(coreProtectAPI, blocksBrokenLookup, sender);
                         sendCoreProtectHeader(sender, "Blocks Placed", resolvedName);

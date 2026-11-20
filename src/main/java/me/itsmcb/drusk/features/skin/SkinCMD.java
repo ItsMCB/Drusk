@@ -24,7 +24,7 @@ public class SkinCMD extends DruskRootCommand {
                 new CopySCmd(context),
                 new SelectSCmd(context),
                 new CachedSCmd(context),
-                new SaveSCmd(context),
+                new ExportSCmd(context),
                 new ResetSCmd(context)
         );
     }

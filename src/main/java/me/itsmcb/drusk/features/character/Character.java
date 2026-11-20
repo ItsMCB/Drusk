@@ -1,56 +1,87 @@
 package me.itsmcb.drusk.features.character;
 
-import org.bukkit.configuration.serialization.ConfigurationSerializable;
-import org.bukkit.configuration.serialization.SerializableAs;
+import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-@SerializableAs("Character")
-public class Character implements ConfigurationSerializable {
+public class Character {
 
     private final UUID id;
     private String name;
+    private String plainName;
     private @Nullable String description;
-    private CharacterSkin characterSkin;
+    private @Nullable String skinValue;
+    private @Nullable String skinSignature;
     private CharacterType characterType;
     private final UUID creator;
+    private @Nullable String creatorName;
     private final long createdAt;
-
-    public Character(String name, CharacterSkin characterSkin, CharacterType characterType, UUID creator) {
-        this(UUID.randomUUID(), name, null, characterSkin, characterType, creator, System.currentTimeMillis());
-    }
+    private long updatedAt;
 
     public Character(@NotNull UUID id,
                      @NotNull String name,
                      @Nullable String description,
-                     @Nullable CharacterSkin characterSkin,
+                     @Nullable String skinValue,
+                     @Nullable String skinSignature,
                      @NotNull CharacterType characterType,
                      @NotNull UUID creator,
-                     long createdAt) {
+                     @Nullable String creatorName,
+                     long createdAt,
+                     long updatedAt) {
         this.id = id;
         this.name = name;
+        this.plainName = computePlainName(name);
         this.description = description;
-        this.characterSkin = characterSkin;
+        this.skinValue = skinValue;
+        this.skinSignature = skinSignature;
         this.characterType = characterType;
         this.creator = creator;
+        this.creatorName = creatorName;
         this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Copy constructor used to create thread-safe snapshots for async database persistence.
+     */
+    public Character(@NotNull Character other) {
+        this(
+                other.id,
+                other.name,
+                other.description,
+                other.skinValue,
+                other.skinSignature,
+                other.characterType,
+                other.creator,
+                other.creatorName,
+                other.createdAt,
+                other.updatedAt
+        );
+    }
+
+    public static @NotNull String computePlainName(@NotNull String rawName) {
+        return ChatUtils.stripFormattingCodes(rawName).trim();
     }
 
     public @NotNull UUID getId() {
         return id;
     }
 
-    public String getName() {
+    public @NotNull String getName() {
         return name;
+    }
+
+    public @NotNull String getPlainName() {
+        return plainName;
     }
 
     public void setName(@NotNull String name) {
         this.name = name;
+        this.plainName = computePlainName(name);
+        this.updatedAt = System.currentTimeMillis();
     }
 
     public @Nullable String getDescription() {
@@ -58,31 +89,61 @@ public class Character implements ConfigurationSerializable {
     }
 
     public void setDescription(@Nullable String description) {
-        this.description = description;
+        this.description = (description != null && !description.isBlank()) ? description.trim() : null;
+        this.updatedAt = System.currentTimeMillis();
     }
 
-    public CharacterSkin getCharacterSkin() {
-        return characterSkin;
+    public @Nullable String getSkinValue() {
+        return skinValue;
     }
 
-    public void setCharacterSkin(@Nullable CharacterSkin characterSkin) {
-        this.characterSkin = characterSkin;
+    public @Nullable String getSkinSignature() {
+        return skinSignature;
     }
 
-    public CharacterType getCharacterType() {
+    public void setSkin(@Nullable String skinValue, @Nullable String skinSignature) {
+        this.skinValue = skinValue;
+        this.skinSignature = skinSignature;
+        this.updatedAt = System.currentTimeMillis();
+    }
+
+    public boolean hasValidSkin() {
+        return skinValue != null && !skinValue.isBlank()
+                && skinSignature != null && !skinSignature.isBlank();
+    }
+
+    public @NotNull CharacterType getCharacterType() {
         return characterType;
+    }
+
+    public boolean isCommunity() {
+        return characterType == CharacterType.COMMUNITY;
     }
 
     public void setCharacterType(@NotNull CharacterType characterType) {
         this.characterType = characterType;
+        this.updatedAt = System.currentTimeMillis();
     }
 
-    public UUID getCreator() {
+    public @NotNull UUID getCreator() {
         return creator;
+    }
+
+    public @Nullable String getCreatorName() {
+        return creatorName;
+    }
+
+    public void setCreatorName(@Nullable String creatorName) {
+        this.creatorName = creatorName;
+        this.updatedAt = System.currentTimeMillis();
     }
 
     public long getCreatedAt() {
         return createdAt;
+    }
+
+    public long getUpdatedAt() {
+        return updatedAt;
     }
 
     @Override
@@ -95,51 +156,5 @@ public class Character implements ConfigurationSerializable {
     @Override
     public int hashCode() {
         return Objects.hash(id);
-    }
-
-    @Override
-    public @NotNull Map<String, Object> serialize() {
-        LinkedHashMap<String, Object> map = new LinkedHashMap<>();
-        map.put("id", id.toString());
-        map.put("name", name);
-        if (description != null && !description.isBlank()) {
-            map.put("description", description);
-        }
-        map.put("skin", characterSkin);
-        map.put("type", characterType.name());
-        map.put("creator", creator.toString());
-        map.put("created-at", createdAt);
-        return map;
-    }
-
-    public static Character deserialize(Map<String, Object> map) {
-        CharacterType characterType = CharacterType.UNKNOWN;
-        // Attempt to set type, otherwise keep it as unknown
-        Object rawType = map.get("type");
-        if (rawType instanceof String typeStr) {
-            try {
-                characterType = CharacterType.valueOf(typeStr.toUpperCase());
-            } catch (Exception ignored) {
-                for (CharacterType ct : CharacterType.values()) {
-                    if (ct.toString().equalsIgnoreCase(typeStr)) {
-                        characterType = ct;
-                        break;
-                    }
-                }
-            }
-        }
-        UUID id = map.get("id") instanceof String idStr ? UUID.fromString(idStr) : UUID.randomUUID();
-        String description = map.get("description") instanceof String desc ? desc : null;
-        long createdAt = map.get("created-at") instanceof Number num ? num.longValue() : System.currentTimeMillis();
-
-        return new Character(
-                id,
-                (String) map.get("name"),
-                description,
-                (CharacterSkin) map.get("skin"),
-                characterType,
-                UUID.fromString((String) map.get("creator")),
-                createdAt
-        );
     }
 }

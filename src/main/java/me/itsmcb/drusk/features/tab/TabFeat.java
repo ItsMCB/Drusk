@@ -30,16 +30,30 @@ public class TabFeat extends BukkitFeature {
         VexelCoreRunnable runnable = new VexelCoreRunnable() {
             @Override
             public void run() {
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    Component header = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, top)).get();
-                    Component footer = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, bottom)).get();
-                    player.sendPlayerListHeaderAndFooter(header, footer);
-                    Component newName = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, name)).get();
-                    player.playerListName(newName);
+                if (!instance.isEnabled()) {
+                    return;
                 }
+                // Run playerListName & PAPI expansion evaluation on the primary server thread
+                Bukkit.getScheduler().runTask(instance, () -> {
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        Component header = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, top)).get();
+                        Component footer = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, bottom)).get();
+                        player.sendPlayerListHeaderAndFooter(header, footer);
+                        Component newName = new BukkitMsgBuilder(ChatUtils.applyPlaceholders(player, name)).get();
+                        player.playerListName(newName);
+                    }
+                });
             }
         };
         return List.of(new VexelCoreRunnableInfo(runnable, VexelCoreRunnableInfo.RunnableType.REPEAT_ASYNC, 0, 20));
+    }
+
+    @Override
+    public void disableTriggers() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.sendPlayerListHeaderAndFooter(Component.empty(), Component.empty());
+            player.playerListName(null);
+        }
     }
 
     private String format(List<String> strings) {

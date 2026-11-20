@@ -23,6 +23,6 @@ public class CharResetSCmd extends DruskPlayerSubCommand {
 
     @Override
     public void execute(@NotNull CommandContext<CommandSourceStack> ctx, @NotNull Player player) {
-        CharacterCmd.resetCharacter(context, player);
+        context.getCharacterService().resetCharacter(player);
     }
 }

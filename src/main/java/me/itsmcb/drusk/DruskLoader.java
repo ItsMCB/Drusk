@@ -16,6 +16,11 @@ class DruskLoader implements PluginLoader {
 
         // Runtime dependencies
         maven.addDependency(new Dependency(new DefaultArtifact("net.dv8tion:JDA:5.2.2"), null));
+
+        // Embedded SQLite and connection pooling
+        maven.addDependency(new Dependency(new DefaultArtifact("org.xerial:sqlite-jdbc:3.49.1.0"), null));
+        maven.addDependency(new Dependency(new DefaultArtifact("com.zaxxer:HikariCP:6.2.1"), null));
+
         // Remember: DO NOT add plugin dependencies here; they go in the paper-plugin.yml server dependencies section. Add non-plugin dependencies here, like JDA.
 
         builder.addLibrary(maven);

@@ -1,19 +1,17 @@
 package me.itsmcb.drusk;
 
 import libs.dev.dejvokep.boostedyaml.spigot.SpigotSerializer;
+import me.itsmcb.drusk.core.database.DruskDatabaseService;
 import me.itsmcb.drusk.core.service.BackService;
 import me.itsmcb.drusk.core.service.CharacterService;
 import me.itsmcb.drusk.core.service.FireworkService;
 import me.itsmcb.drusk.core.service.NicknameService;
 import me.itsmcb.drusk.core.service.SpawnService;
 import me.itsmcb.drusk.core.service.TextService;
-import me.itsmcb.drusk.features.character.Character;
 import me.itsmcb.drusk.features.character.CharacterCmd;
 import me.itsmcb.drusk.features.character.CharacterListener;
-import me.itsmcb.drusk.features.character.CharacterSkin;
 import me.itsmcb.drusk.features.creative.WhatToBuildCmd;
 import me.itsmcb.drusk.features.drusk.DruskCMD;
-import me.itsmcb.drusk.features.firework.CustomFirework;
 import me.itsmcb.drusk.features.firework.FireworkCmd;
 import me.itsmcb.drusk.features.flyspeed.FlySpeedCmd;
 import me.itsmcb.drusk.features.fun.SmiteCmd;
@@ -23,7 +21,6 @@ import me.itsmcb.drusk.features.hooked.bungeecord.connect.ConnectCMD;
 import me.itsmcb.drusk.features.inventory.InventoryCmd;
 import me.itsmcb.drusk.features.item.ItemCmd;
 import me.itsmcb.drusk.features.logger.LoggerFeat;
-import me.itsmcb.drusk.features.nickname.Nickname;
 import me.itsmcb.drusk.features.nickname.NicknameCmd;
 import me.itsmcb.drusk.features.notify.NotifySounds;
 import me.itsmcb.drusk.features.skin.DruskCostume;
@@ -77,12 +74,11 @@ public final class Drusk extends JavaPlugin {
 
     private BoostedConfig mainConfig;
     private BoostedConfig costumes;
-    private BoostedConfig fireworks;
-    private BoostedConfig characters;
 
+    private DruskDatabaseService databaseService;
     private TeleportRequestManager teleportRequestManager;
-    private NicknameService nicknameService;
     private CharacterService characterService;
+    private NicknameService nicknameService;
     private TextService textService;
     private BackService backService;
     private FireworkService fireworkService;
@@ -112,12 +108,8 @@ public final class Drusk extends JavaPlugin {
         return costumes;
     }
 
-    public BoostedConfig getFireworks() {
-        return fireworks;
-    }
-
-    public BoostedConfig getCharacters() {
-        return characters;
+    public DruskDatabaseService getDatabaseService() {
+        return databaseService;
     }
 
     public TeleportRequestManager getTeleportRequestManager() {
@@ -129,8 +121,9 @@ public final class Drusk extends JavaPlugin {
         mainConfig.reload();
         reloadConfig();
         costumes.reload();
-        fireworks.reload();
-        characters.reload();
+        // Characters, skin label index, and fireworks
+        characterService.reload();
+        fireworkService.reload();
         // Texts
         textService.reload();
         // Features (listeners, runnables, and lifecycle triggers)
@@ -153,31 +146,27 @@ public final class Drusk extends JavaPlugin {
         ConfigurationSerialization.registerClass(BukkitMsgBuilder.class, "BukkitMsgBuilder");
         ConfigurationSerialization.registerClass(DruskCostume.class, "Costume");
         costumes = new BoostedConfig(getDataFolder(), "costumes", getResource("costumes.yml"), SpigotSerializer.getInstance());
-        ConfigurationSerialization.registerClass(CustomFirework.class, "CustomFirework");
-        fireworks = new BoostedConfig(getDataFolder(), "fireworks", null, SpigotSerializer.getInstance());
-        ConfigurationSerialization.registerClass(Nickname.class, "Nickname");
-        ConfigurationSerialization.registerClass(CharacterSkin.class, "CharacterSkin");
-        ConfigurationSerialization.registerClass(Character.class, "Character");
-        characters = new BoostedConfig(getDataFolder(), "characters", null, SpigotSerializer.getInstance());
 
         // Set permissions
         this.permissionManager = new PermissionManager();
         permissionManager.set("admin", "drusk.admin");
 
-        // Initialize context and services
+        // Initialize context, embedded SQLite database, and services
         this.context = new DruskContext(this);
+        this.databaseService = new DruskDatabaseService(this);
         this.teleportRequestManager = new TeleportRequestManager(this);
-        this.nicknameService = new NicknameService(this);
-        this.characterService = new CharacterService(this);
+        this.characterService = new CharacterService(this, databaseService);
+        this.nicknameService = new NicknameService(this, characterService);
         this.textService = new TextService(this);
         this.backService = new BackService();
-        this.fireworkService = new FireworkService(this);
+        this.fireworkService = new FireworkService(this, databaseService);
         this.spawnService = new SpawnService(this);
 
         context.registerService(VexelCoreBukkitAPI.getMenuManager());
+        context.registerService(databaseService);
         context.registerService(teleportRequestManager);
-        context.registerService(nicknameService);
         context.registerService(characterService);
+        context.registerService(nicknameService);
         context.registerService(textService);
         context.registerService(backService);
         context.registerService(fireworkService);
@@ -246,6 +235,27 @@ public final class Drusk extends JavaPlugin {
     public void onDisable() {
         if (bukkitFeatureManager != null) {
             bukkitFeatureManager.getFeatures().forEach(BukkitFeature::disable);
+        }
+        if (characterService != null) {
+            try {
+                characterService.shutdown();
+            } catch (Exception e) {
+                getLogger().severe("Failed to shut down CharacterService: " + e.getMessage());
+            }
+        }
+        if (fireworkService != null) {
+            try {
+                fireworkService.shutdown();
+            } catch (Exception e) {
+                getLogger().severe("Failed to shut down FireworkService: " + e.getMessage());
+            }
+        }
+        if (databaseService != null) {
+            try {
+                databaseService.shutdown();
+            } catch (Exception e) {
+                getLogger().severe("Failed to close Drusk database: " + e.getMessage());
+            }
         }
     }
 }

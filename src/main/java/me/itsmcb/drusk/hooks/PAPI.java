@@ -41,11 +41,11 @@ public class PAPI extends PlaceholderExpansion {
         }
         if (params.equalsIgnoreCase("nickname_or_playername")) {
             String nick = instance.getContext().getNicknameService().getNickname(player.getUniqueId());
-            return nick == null ? player.getName() : "~"+nick;
+            return nick == null ? player.getName() : "~" + nick + "&r";
         }
         if (params.equalsIgnoreCase("nickname_or_playername_context")) {
             String nick = instance.getContext().getNicknameService().getNickname(player.getUniqueId());
-            return nick == null ? player.getName() : "~"+nick+" ("+player.getName()+")";
+            return nick == null ? player.getName() : "~" + nick + "&r (" + player.getName() + ")";
         }
         return null;
     }

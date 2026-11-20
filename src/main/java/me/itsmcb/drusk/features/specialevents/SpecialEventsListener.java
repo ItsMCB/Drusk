@@ -32,6 +32,9 @@ public class SpecialEventsListener implements Listener {
         Player ep = event.getPlayer();
         boolean isFirstJoin = !ep.hasPlayedBefore();
 
+        // Keep cached firework creator usernames up to date if the player changed their Mojang name
+        instance.getContext().getFireworkService().syncCreatorName(ep.getUniqueId(), ep.getName());
+
         // Spawn teleport runs whenever spawn.enabled is true, independent of join messages/titles
         if (instance.getMainConfig().get().getBoolean("spawn.enabled", false)) {
             boolean shouldTeleport = isFirstJoin

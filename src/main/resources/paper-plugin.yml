@@ -53,7 +53,7 @@ permissions:
     description: Allows changing another player's nickname.
     default: op
   drusk.character.skin:
-    description: Allows changing skins via the /char editor.
+    description: Allows applying skins from saved and community character presets.
     default: op
   drusk.whattobuild:
     description: Allows generating random build ideas.
@@ -80,10 +80,10 @@ permissions:
     description: Plays notification sounds for chat and player joins.
     default: true
   drusk.skin:
-    description: Allows changing and copying skins.
+    description: Allows browsing, copying, and customizing skins via /skin and the /char Skin Editor.
     default: op
-  drusk.skin.save:
-    description: Allows saving skins to costumes.yml.
+  drusk.skin.export:
+    description: Allows exporting your current skin as a PNG file.
     default: op
   drusk.spawn.set:
     description: Allows setting and previewing server spawn locations.

@@ -36,6 +36,12 @@ spawn:
 character:
   apply-display-name: true
   persist-skin-on-relog: true
+  # Maximum characters a non-admin player can save (0 or less for unlimited)
+  max-saved-per-player: 30
+
+firework:
+  # Maximum fireworks a non-admin player can save (0 or less for unlimited)
+  max-saved-per-player: 30
 
 messaging:
   enabled: false

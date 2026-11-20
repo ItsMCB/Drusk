@@ -74,7 +74,7 @@ public class NicknameCmd extends DruskRootCommand {
                 .addMessage("&7Enter a new nickname (1-25 visible characters" + colorHint + "), or type &freset &7to clear it.");
 
         if (current != null) {
-            dialog.addMessage("&7Currently: &3" + current);
+            dialog.addMessage("&7Currently: &3" + current + "&r");
         }
         if (errorMessage != null && !errorMessage.isBlank()) {
             dialog.addMessage(errorMessage);
@@ -104,8 +104,7 @@ public class NicknameCmd extends DruskRootCommand {
                 openNicknameDialog(context, player, "&cYou cannot set your nickname to another player's username!", parentAction);
                 return;
             }
-            applyNickname(context, player, player, trimmed);
-            if (parentAction != null) {
+            if (applyNickname(context, player, player, sanitized) && parentAction != null) {
                 parentAction.accept(player);
             }
         });
@@ -123,7 +122,7 @@ public class NicknameCmd extends DruskRootCommand {
             return false;
         }
         if (sanitized.equalsIgnoreCase("reset")) {
-            context.getNicknameService().setNickname(target.getUniqueId(), null);
+            context.getNicknameService().clearNickname(target.getUniqueId());
             if (actor.equals(target)) {
                 TextUtils.send(actor, "<gray>Nickname has been reset. You will now appear as your Minecraft username.</gray>");
             } else {

@@ -31,10 +31,14 @@ dependencies {
     compileOnly 'me.clip:placeholderapi:2.11.6' // PAPI
     compileOnly "net.coreprotect:coreprotect:22.4" // CoreProtect
     compileOnly 'net.luckperms:api:5.4' // LuckPerms
-    compileOnly files('/home/martin/Repos/VexelCore/bukkit/build/libs/VexelCore-Bukkit-1.0.1-SNAPSHOT.jar') // VexelCore
-    compileOnly files('/home/martin/Repos/Voyage/build/libs/Voyage-1.0-SNAPSHOT.jar') // Voyage
+    compileOnly files('/home/martin/Repos/VexelCore/bukkit/build/libs/VexelCore-Bukkit-2.0.1-SNAPSHOT.jar') // VexelCore
+    compileOnly files('/home/martin/Repos/Voyage/build/libs/Voyage-2.0-SNAPSHOT.jar') // Voyage
     compileOnly('org.geysermc.floodgate:api:2.2.3-SNAPSHOT') // Geyser Floodgate
     compileOnly("net.dv8tion:JDA:5.2.2") // Discord Bot JDA (loaded at runtime by DruskLoader)
+
+    // Embedded SQLite & HikariCP (loaded at runtime by DruskLoader)
+    compileOnly 'org.xerial:sqlite-jdbc:3.49.1.0'
+    compileOnly 'com.zaxxer:HikariCP:6.2.1'
 }
 
 java {

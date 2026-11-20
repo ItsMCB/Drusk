@@ -12,22 +12,16 @@ import java.util.Map;
 public class DruskCostume extends PlayerSkin implements ConfigurationSerializable {
 
     private String name;
-    private String value;
-    private String signature;
     private String description;
 
     public DruskCostume(String name, String value, String signature) {
         super(value, signature);
         this.name = name;
-        this.value = value;
-        this.signature = signature;
     }
 
     public DruskCostume(String name, String value, String signature, String description) {
         super(value, signature);
         this.name = name;
-        this.value = value;
-        this.signature = signature;
         this.description = description;
     }
 
@@ -46,10 +40,10 @@ public class DruskCostume extends PlayerSkin implements ConfigurationSerializabl
     @Override
     public @NotNull Map<String, Object> serialize() {
         LinkedHashMap<String, Object> map = new LinkedHashMap<>();
-        map.put("name",name);
-        map.put("value",value);
-        map.put("signature",signature);
-        map.put("description",description);
+        map.put("name", name);
+        map.put("value", getValue());
+        map.put("signature", getSignature());
+        map.put("description", description);
         return map;
     }
 

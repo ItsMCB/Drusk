@@ -11,9 +11,10 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public class CharApplySCmd extends DruskPlayerSubCommand {
 
@@ -23,18 +24,14 @@ public class CharApplySCmd extends DruskPlayerSubCommand {
         super(context, "apply", "Equip a saved or community character by name", "drusk.character");
         this.NAME_ARG = VexelArg.builder("name", StringArgumentType.greedyString(), String.class, "Character name")
                 .suggestsContextual(ctx -> {
-                    List<String> names = new ArrayList<>();
+                    Set<String> names = new LinkedHashSet<>();
                     if (ctx.getSource().getExecutor() instanceof Player player) {
                         context.getCharacterService().getCharactersByCreator(player.getUniqueId())
-                                .forEach(c -> names.add(c.getName()));
+                                .forEach(c -> names.add(c.getPlainName()));
                     }
                     context.getCharacterService().getCommunityCharacters()
-                            .forEach(c -> {
-                                if (!names.contains(c.getName())) {
-                                    names.add(c.getName());
-                                }
-                            });
-                    return names;
+                            .forEach(c -> names.add(c.getPlainName()));
+                    return List.copyOf(names);
                 })
                 .build();
     }
@@ -53,6 +50,6 @@ public class CharApplySCmd extends DruskPlayerSubCommand {
                     Placeholder.unparsed("name", name));
             return;
         }
-        CharacterCmd.equipCharacter(context, player, found.get());
+        context.getCharacterService().equipCharacter(player, found.get());
     }
 }

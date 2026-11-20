@@ -13,6 +13,7 @@ import me.itsmcb.vexelcore.bukkit.api.framework.VexelCommandPath;
 import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
 import me.itsmcb.vexelcore.common.api.HeadTexture;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Color;
 import org.bukkit.DyeColor;
 import org.bukkit.FireworkEffect;
@@ -23,11 +24,19 @@ import org.bukkit.inventory.meta.FireworkMeta;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class FireworkCmd extends DruskRootCommand {
+
+    private static final DateTimeFormatter CREATED_AT_FORMATTER = DateTimeFormatter
+            .ofPattern("MM/dd/yyyy h:mm a", Locale.US)
+            .withZone(ZoneId.systemDefault());
 
     public FireworkCmd(@NotNull DruskContext context) {
         super(context, "fw", "Create, modify, save, and share fireworks", "drusk.firework", true);
@@ -76,7 +85,14 @@ public class FireworkCmd extends DruskRootCommand {
     }
 
     private String fireworkName(@NotNull CustomFirework cf) {
-        return "&3" + ((cf.getName() == null) ? "Unnamed Firework" : cf.getName());
+        return "&3" + ((cf.getName() == null) ? "Unnamed Firework" : cf.getName() + "&r");
+    }
+
+    private static @NotNull String formatCreatedAt(long createdAt) {
+        if (createdAt <= 0) {
+            return "Unknown";
+        }
+        return CREATED_AT_FORMATTER.format(Instant.ofEpochMilli(createdAt));
     }
 
     public void openSavesDialog(@NotNull Player player, @Nullable UUID filter) {
@@ -94,31 +110,44 @@ public class FireworkCmd extends DruskRootCommand {
                 .setParent(this::openMainDialog)
                 .setColumns(2)
                 .setItemsPerPage(12)
-                .setRenderer(fw -> VexelPaginatedDialog.ButtonEntry.of(
-                        ChatUtils.makeLabel(Material.FIREWORK_ROCKET, fireworkName(fw)),
-                        "&7Click to view or obtain",
-                        p -> openEditSaveDialog(p, fw, filter)
-                ))
+                .setRenderer(fw -> {
+                    String creatorLine = filter == null
+                            ? "&7Creator: &3" + context.getFireworkService().resolveCreatorName(fw) + "\n"
+                            : "&7Visibility: &3" + (fw.isPrivate() ? "Private" : "Public") + "\n";
+                    String tooltip = creatorLine
+                            + "&7Created: &3" + formatCreatedAt(fw.getCreatedAt())
+                            + "\n\n&7Click to view or obtain";
+                    return VexelPaginatedDialog.ButtonEntry.of(
+                            ChatUtils.makeLabel(Material.FIREWORK_ROCKET, fireworkName(fw)),
+                            tooltip,
+                            p -> openEditSaveDialog(p, fw, filter)
+                    );
+                })
                 .open(player);
     }
 
     public void openEditSaveDialog(@NotNull Player player,
                                    @NotNull CustomFirework customFirework,
                                    @Nullable UUID returnFilter) {
-        VexelButtonDialog saveEditor = new VexelButtonDialog("&8Edit Saved Firework")
-                .addMessage("&7Firework: " + fireworkName(customFirework))
+        boolean isCreator = player.getUniqueId().equals(customFirework.getCreator());
+        boolean isAdmin = player.hasPermission("drusk.admin");
+
+        VexelButtonDialog saveEditor = new VexelButtonDialog("&8Saved Firework")
+                .addMessage("&7Firework: " + fireworkName(customFirework)
+                        + "\n&7Creator: &3" + context.getFireworkService().resolveCreatorName(customFirework)
+                        + "\n&7Created: &3" + formatCreatedAt(customFirework.getCreatedAt()))
                 .setColumns(2)
                 .setParent(p -> openSavesDialog(p, returnFilter))
                 .addButton(
                         ChatUtils.makeLabel(Material.FIREWORK_ROCKET, "&aObtain Copy"),
                         "&7Add a copy to your inventory\n\n&3➤ &7Click to obtain",
                         p -> {
-                            p.getInventory().addItem(customFirework.getItem().clone());
+                            p.getInventory().addItem(customFirework.getItem());
                             TextUtils.send(p, "<green>Added firework copy to your inventory!</green>");
                         }
                 );
 
-        if (player.getUniqueId().equals(customFirework.getCreator())) {
+        if (isCreator) {
             // Rename
             saveEditor.addButton(
                     ChatUtils.makeLabel(Material.NAME_TAG, "&3Name"),
@@ -132,9 +161,9 @@ public class FireworkCmd extends DruskRootCommand {
                         ChatUtils.makeLabel(HeadTexture.BLACKSTONE_BRICKS_LOCKED, "&3Currently Private"),
                         "&7Click to make public",
                         p -> {
-                            CustomFirework modified = new CustomFirework(customFirework.getItem(), customFirework.getCreator(), false, customFirework.getName());
-                            context.getFireworkService().updateSavedFirework(customFirework, modified);
-                            openEditSaveDialog(p, modified, returnFilter);
+                            customFirework.setIsPrivate(false);
+                            context.getFireworkService().updateSavedFirework(customFirework);
+                            openEditSaveDialog(p, customFirework, returnFilter);
                         }
                 );
             } else {
@@ -142,19 +171,32 @@ public class FireworkCmd extends DruskRootCommand {
                         ChatUtils.makeLabel(HeadTexture.BLACKSTONE_BRICKS_UNLOCKED, "&3Currently Public"),
                         "&7Click to make private",
                         p -> {
-                            CustomFirework modified = new CustomFirework(customFirework.getItem(), customFirework.getCreator(), true, customFirework.getName());
-                            context.getFireworkService().updateSavedFirework(customFirework, modified);
-                            openEditSaveDialog(p, modified, returnFilter);
+                            customFirework.setIsPrivate(true);
+                            context.getFireworkService().updateSavedFirework(customFirework);
+                            openEditSaveDialog(p, customFirework, returnFilter);
                         }
                 );
             }
+        } else if (isAdmin && !customFirework.isPrivate()) {
+            saveEditor.addButton(
+                    ChatUtils.makeLabel(HeadTexture.BLACKSTONE_BRICKS_UNLOCKED, "&eUnpublish"),
+                    "&7Move this firework back to Private",
+                    p -> {
+                        customFirework.setIsPrivate(true);
+                        context.getFireworkService().updateSavedFirework(customFirework);
+                        TextUtils.send(p, "<yellow>Moved saved firework to Private.</yellow>");
+                        openSavesDialog(p, returnFilter);
+                    }
+            );
+        }
 
+        if (isCreator || isAdmin) {
             // Delete
             saveEditor.addButton(
                     ChatUtils.makeLabel(HeadTexture.RED_X, "&cDelete"),
                     "&7Permanently delete this saved firework",
                     p -> {
-                        context.getFireworkService().updateSavedFirework(customFirework, null);
+                        context.getFireworkService().deleteSavedFirework(customFirework.getId());
                         TextUtils.send(p, "<gray>Deleted saved firework.</gray>");
                         openSavesDialog(p, returnFilter);
                     }
@@ -189,9 +231,9 @@ public class FireworkCmd extends DruskRootCommand {
                 openNameDialog(player, customFirework, returnFilter, "&cName must be between 1 and 34 characters!");
                 return;
             }
-            CustomFirework modified = new CustomFirework(customFirework.getItem(), customFirework.getCreator(), customFirework.isPrivate(), input);
-            context.getFireworkService().updateSavedFirework(customFirework, modified);
-            openEditSaveDialog(player, modified, returnFilter);
+            customFirework.setName(input);
+            context.getFireworkService().updateSavedFirework(customFirework);
+            openEditSaveDialog(player, customFirework, returnFilter);
         });
 
         dialog.open(player);
@@ -221,12 +263,14 @@ public class FireworkCmd extends DruskRootCommand {
                 ChatUtils.makeLabel(HeadTexture.GREEN_ARROW_DOWN, "&3Save"),
                 "&7Saves current firework state for later access and sharing\n\n&3➤ &7Click to save",
                 p -> {
-                    if (context.getFireworkService().getAllSavedFireworksFrom(p.getUniqueId()).size() > 29) {
-                        TextUtils.send(p, "<red>You can't create more than 30 saved fireworks at this time.</red>");
+                    if (context.getFireworkService().hasReachedSaveLimit(p)) {
+                        TextUtils.send(p, "<red>You can't create more than <max> saved fireworks at this time.</red>",
+                                Placeholder.unparsed("max", String.valueOf(context.getFireworkService().getMaxSavedPerPlayer())));
                         return;
                     }
-                    context.getFireworkService().addSavedFirework(new CustomFirework(firework.clone(), p.getUniqueId(), true, null));
-                    openSavesDialog(p, p.getUniqueId());
+                    CustomFirework saved = context.getFireworkService().saveNewFirework(p, firework);
+                    TextUtils.send(p, "<green>Saved firework to Personal Saves!</green>");
+                    openEditSaveDialog(p, saved, p.getUniqueId());
                 }
         );
 

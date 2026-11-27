@@ -1,5 +1,6 @@
 package me.itsmcb.drusk.features.specialevents;
 
+import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import me.itsmcb.drusk.Drusk;
 import me.itsmcb.vexelcore.bukkit.api.text.BukkitMsgBuilder;
 import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
@@ -8,9 +9,9 @@ import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.title.Title;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -27,6 +28,22 @@ public class SpecialEventsListener implements Listener {
         this.instance = instance;
     }
 
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onSpawnLocation(AsyncPlayerSpawnLocationEvent event) {
+        // Pre-spawn placement runs whenever spawn.enabled is true, independent of join messages/titles
+        instance.getContext().getSpawnService().resolveJoinSpawnLocation(event.isNewPlayer())
+                .ifPresent(spawnLocation -> {
+                    if (spawnLocation.getWorld() == null) {
+                        return;
+                    }
+                    try {
+                        event.setSpawnLocation(spawnLocation);
+                    } catch (IllegalArgumentException e) {
+                        instance.getLogger().warning("Could not apply join spawn location: " + e.getMessage());
+                    }
+                });
+    }
+
     @EventHandler
     public void Join(PlayerJoinEvent event) {
         Player ep = event.getPlayer();
@@ -34,21 +51,6 @@ public class SpecialEventsListener implements Listener {
 
         // Keep cached firework creator usernames up to date if the player changed their Mojang name
         instance.getContext().getFireworkService().syncCreatorName(ep.getUniqueId(), ep.getName());
-
-        // Spawn teleport runs whenever spawn.enabled is true, independent of join messages/titles
-        if (instance.getMainConfig().get().getBoolean("spawn.enabled", false)) {
-            boolean shouldTeleport = isFirstJoin
-                    ? instance.getMainConfig().get().getBoolean("events.join.spawn-teleport.on-first-join", true)
-                    : instance.getMainConfig().get().getBoolean("events.join.spawn-teleport.on-join", true);
-            if (shouldTeleport) {
-                // Delay slightly so Voyage's async login profile restore does not overwrite the spawn teleport
-                Bukkit.getScheduler().runTaskLater(instance, () -> {
-                    if (ep.isOnline()) {
-                        instance.getContext().getSpawnService().teleportToSpawn(ep, isFirstJoin, true, false, null);
-                    }
-                }, 5L);
-            }
-        }
 
         if (!instance.getMainConfig().get().getBoolean("events.join.enabled")) {
             return;

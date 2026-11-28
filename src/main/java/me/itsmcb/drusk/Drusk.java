@@ -6,6 +6,7 @@ import me.itsmcb.drusk.core.service.BackService;
 import me.itsmcb.drusk.core.service.CharacterService;
 import me.itsmcb.drusk.core.service.FireworkService;
 import me.itsmcb.drusk.core.service.NicknameService;
+import me.itsmcb.drusk.core.service.SkinCatalogService;
 import me.itsmcb.drusk.core.service.SpawnService;
 import me.itsmcb.drusk.core.service.TextService;
 import me.itsmcb.drusk.features.character.CharacterCmd;
@@ -23,7 +24,6 @@ import me.itsmcb.drusk.features.item.ItemCmd;
 import me.itsmcb.drusk.features.logger.LoggerFeat;
 import me.itsmcb.drusk.features.nickname.NicknameCmd;
 import me.itsmcb.drusk.features.notify.NotifySounds;
-import me.itsmcb.drusk.features.skin.DruskCostume;
 import me.itsmcb.drusk.features.skin.SkinCMD;
 import me.itsmcb.drusk.features.spawn.SpawnCMD;
 import me.itsmcb.drusk.features.specialevents.SpecialEventsListener;
@@ -73,10 +73,10 @@ public final class Drusk extends JavaPlugin {
     private PermissionManager permissionManager;
 
     private BoostedConfig mainConfig;
-    private BoostedConfig costumes;
 
     private DruskDatabaseService databaseService;
     private TeleportRequestManager teleportRequestManager;
+    private SkinCatalogService skinCatalogService;
     private CharacterService characterService;
     private NicknameService nicknameService;
     private TextService textService;
@@ -104,10 +104,6 @@ public final class Drusk extends JavaPlugin {
         return mainConfig;
     }
 
-    public BoostedConfig getCostumes() {
-        return costumes;
-    }
-
     public DruskDatabaseService getDatabaseService() {
         return databaseService;
     }
@@ -116,11 +112,16 @@ public final class Drusk extends JavaPlugin {
         return teleportRequestManager;
     }
 
+    public SkinCatalogService getSkinCatalogService() {
+        return skinCatalogService;
+    }
+
     public void resetManagers() {
         BukkitLocation.stripLegacyLocationTags(new File(getDataFolder(), "config.yml"));
         mainConfig.reload();
         reloadConfig();
-        costumes.reload();
+        // Sync remote skin catalog (ETag conditional request)
+        skinCatalogService.reload();
         // Characters, skin label index, and fireworks
         characterService.reload();
         fireworkService.reload();
@@ -144,8 +145,6 @@ public final class Drusk extends JavaPlugin {
         // Config
         mainConfig = new BoostedConfig(getDataFolder(), "config", getResource("config.yml"), SpigotSerializer.getInstance());
         ConfigurationSerialization.registerClass(BukkitMsgBuilder.class, "BukkitMsgBuilder");
-        ConfigurationSerialization.registerClass(DruskCostume.class, "Costume");
-        costumes = new BoostedConfig(getDataFolder(), "costumes", getResource("costumes.yml"), SpigotSerializer.getInstance());
 
         // Set permissions
         this.permissionManager = new PermissionManager();
@@ -155,7 +154,12 @@ public final class Drusk extends JavaPlugin {
         this.context = new DruskContext(this);
         this.databaseService = new DruskDatabaseService(this);
         this.teleportRequestManager = new TeleportRequestManager(this);
+        this.skinCatalogService = new SkinCatalogService(this);
+        context.registerService(skinCatalogService);
+
         this.characterService = new CharacterService(this, databaseService);
+        skinCatalogService.setOnCatalogUpdated(characterService::reloadCostumeIndex);
+
         this.nicknameService = new NicknameService(this, characterService);
         this.textService = new TextService(this);
         this.backService = new BackService();

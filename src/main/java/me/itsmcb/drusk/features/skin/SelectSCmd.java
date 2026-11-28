@@ -2,11 +2,15 @@ package me.itsmcb.drusk.features.skin;
 
 import com.mojang.brigadier.context.CommandContext;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import libs.dev.dejvokep.boostedyaml.block.implementation.Section;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import me.itsmcb.drusk.DruskContext;
 import me.itsmcb.drusk.core.command.DruskPlayerSubCommand;
+import me.itsmcb.drusk.core.service.SkinCatalogService;
+import me.itsmcb.drusk.core.service.SkinCatalogService.PluginCollection;
+import me.itsmcb.drusk.core.service.SkinCatalogService.PluginSkin;
 import me.itsmcb.drusk.features.character.Character;
 import me.itsmcb.vexelcore.bukkit.api.dialog.VexelButtonDialog;
+import me.itsmcb.vexelcore.bukkit.api.dialog.VexelInputDialog;
 import me.itsmcb.vexelcore.bukkit.api.dialog.VexelPaginatedDialog;
 import me.itsmcb.vexelcore.bukkit.api.framework.TextUtils;
 import me.itsmcb.vexelcore.bukkit.api.framework.VexelArg;
@@ -14,6 +18,8 @@ import me.itsmcb.vexelcore.bukkit.api.utils.ChatUtils;
 import me.itsmcb.vexelcore.bukkit.api.utils.PlayerUtils;
 import me.itsmcb.vexelcore.common.api.HeadTexture;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -22,12 +28,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 public class SelectSCmd extends DruskPlayerSubCommand {
 
     public SelectSCmd(@NotNull DruskContext context) {
-        super(context, "select", "Select a skin from a list", "drusk.skin");
+        super(context, "select", "Select a skin from the catalog", "drusk.skin");
     }
 
     @Override
@@ -43,18 +50,9 @@ public class SelectSCmd extends DruskPlayerSubCommand {
     public static void openPackMenu(@NotNull DruskContext context,
                                     @NotNull Player player,
                                     @Nullable Consumer<Player> parentAction) {
-        // Costume Data
-        Section category = context.getCostumes().get().getSection("category");
-        List<DruskCostume> demoCostumes = readCostumes(category, "demo");
-        List<DruskCostume> materialCostumes = readCostumes(category, "materials");
-        List<DruskCostume> skinPackDefault = readCostumes(category, "legacy_console_skin_pack_default");
-        List<DruskCostume> skinPackOne = readCostumes(category, "legacy_console_skin_pack_one");
-        List<DruskCostume> ourGiftToYou = readCostumes(category, "our_gift_to_you");
-        List<DruskCostume> special = readCostumes(category, "special");
-        List<DruskCostume> summerOfArcade = readCostumes(category, "legacy_console_summer_of_arcade");
-        List<DruskCostume> skinPackTwo = readCostumes(category, "legacy_console_skin_pack_two");
+        SkinCatalogService catalog = context.getSkinCatalogService();
+        List<PluginCollection> roots = catalog.getRootCollections();
 
-        // Character Skins (unified with /char)
         List<Character> yourChars = context.getCharacterService().getCharactersByCreator(player.getUniqueId()).stream()
                 .filter(Character::hasValidSkin)
                 .toList();
@@ -62,43 +60,43 @@ public class SelectSCmd extends DruskPlayerSubCommand {
                 .filter(Character::hasValidSkin)
                 .toList();
 
-        // Main Menu Icons
-        String amongUsCharacter = "ewogICJ0aW1lc3RhbXAiIDogMTY3OTgwNjU3NzgzNywKICAicHJvZmlsZUlkIiA6ICI3ODEwY2MzZWJmZjU0MmZjOTM4OTQ2YmZiODE3OWM2YSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNdmFyYyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS80NGIyNDY4NGQyZGFkZTBhMDYwMTdlNzI5M2M5ZTdlNjRhNTlhNmQ2YWU2M2ExMTA3MmMwNzhhMDUyYWFjM2Q2IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=";
-        String ironOre = "ewogICJ0aW1lc3RhbXAiIDogMTY3OTIzMjYzMzU4MiwKICAicHJvZmlsZUlkIiA6ICJhYTk3N2E3ODk0NTE0ODdhOGZiOWVhYmI0NzcyYmNmMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJiZXN0c3VuZyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS82NzBjZGYwMzFjYzllMzc5MjcyMjhhMmU5NTMyNGEzNzViZThhZmU1ZTMwZTE5M2Y5NTIzMzI3MTk3YWI1Y2UwIgogICAgfQogIH0KfQ";
-        String knightTemplar = "ewogICJ0aW1lc3RhbXAiIDogMTY3OTgyNDY2OTQ1OSwKICAicHJvZmlsZUlkIiA6ICI1ODkwNjAyNDYyMzE0ZGFjODM0NWQ3YjI4MmExZDI4ZiIsCiAgInByb2ZpbGVOYW1lIiA6ICJXeW5uY3JhZnRHYW1pbmciLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWIxMzExNGI2NjhiZDljMTU0Mjk0MTA4MWE3NGY3MjUwOWZlMmI4NjhhODY2MWU0YmJjYTY4OGViYzk3MmY4NCIKICAgIH0KICB9Cn0";
-        String boxerSteve = "ewogICJ0aW1lc3RhbXAiIDogMTYyNjY0NDY4NDI3OCwKICAicHJvZmlsZUlkIiA6ICIyZjllYWI5OGNmZmE0ZWQ1YmU4ZTMwYTc2OTM2MmFkYiIsCiAgInByb2ZpbGVOYW1lIiA6ICJFeHBhbmREb25nNSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9iMjI2Nzk3ZjNkNGU5MjAxMTllMWE4NzBmZTRhZjFmZTViYWIwMDUxMzQ2MzkwMDRjOTQ0Mjk3YjU4MGIwY2U2IgogICAgfQogIH0KfQ";
-        String edmond = "ewogICJ0aW1lc3RhbXAiIDogMTYzNjM2MTU3NjAxMiwKICAicHJvZmlsZUlkIiA6ICJkODAwZDI4MDlmNTE0ZjkxODk4YTU4MWYzODE0Yzc5OSIsCiAgInByb2ZpbGVOYW1lIiA6ICJ0aGVCTFJ4eCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS80ZGZhZjc2YTdhODBhMzAyZTc3NWRlYmY5OWQ4YTM3ZGI4MjdiNTE3YzNkMWRlMGI5NDk3N2U0YzAxZDRjNGM0IgogICAgfQogIH0KfQ==";
-        String gift = "ewogICJ0aW1lc3RhbXAiIDogMTY2NjcwMDQ4NDAwMCwKICAicHJvZmlsZUlkIiA6ICIwMzdlNzQwNGMyMjk0OTIxOTdkZjBlZWJmYWIyNTNjMiIsCiAgInByb2ZpbGVOYW1lIiA6ICJMX0FfWl9FX1JfIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzQwYzAwNzE2MjYxMzBlMmVkYjIyNGRkZWE1MjYwOWNjOTNjYWY0NzFlOTk1ODRhOGVjMjRmMTQ1MGQxYmE3MWYiCiAgICB9CiAgfQp9";
-        String fidget = "ewogICJ0aW1lc3RhbXAiIDogMTU4OTUxNDExMzQ3OSwKICAicHJvZmlsZUlkIiA6ICI4MmM2MDZjNWM2NTI0Yjc5OGI5MWExMmQzYTYxNjk3NyIsCiAgInByb2ZpbGVOYW1lIiA6ICJOb3ROb3RvcmlvdXNOZW1vIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzE4Yjc5Njc2ZmMzYmI3Zjk3MjEwNTRkNTgwZGE4MzY5OTA0MzYwYWUzOTExYjIwMTRjYjgzZjg0ZmYwYTQwOCIKICAgIH0KICB9Cn0";
-        String redKnight = "ewogICJ0aW1lc3RhbXAiIDogMTY4NzI3MTIyODkwMSwKICAicHJvZmlsZUlkIiA6ICJjYjYxY2U5ODc4ZWI0NDljODA5MzliNWYxNTkwMzE1MiIsCiAgInByb2ZpbGVOYW1lIiA6ICJWb2lkZWRUcmFzaDUxODUiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNjQ5ZDZhNThlMmJkYWViOGQ2NjY3NmNlNzQ1NGQxNmMwYTdiYWFlYTViMjIzNmYxZDBiYjY2YWEyYWJkNzU3MCIKICAgIH0KICB9Cn0";
-
+        int totalSkins = catalog.getCatalog().safeSkins().size();
         VexelButtonDialog selectMenu = new VexelButtonDialog("&8Skin Packs")
-                .addMessage("&7Select a skin pack to browse.")
+                .addMessage(totalSkins > 0
+                        ? "&7Browse &3" + totalSkins + " &7catalog skins or search by name/creator."
+                        : "&cSkin catalog is still syncing. Try again in a moment or run /drusk reload.")
                 .setColumns(2);
 
         if (parentAction != null) {
             selectMenu.setParent(parentAction);
         }
 
-        Consumer<Player> returnToPacks = p -> openPackMenu(context, p, parentAction);
+        Consumer<Player> returnToRoot = p -> openPackMenu(context, p, parentAction);
 
-        selectMenu.addButton(ChatUtils.makeHeadLabel(amongUsCharacter, "&aRandom"), "&7Browse random skins",
-                p -> openSkinPack(context, p, "&8Random", demoCostumes, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(ironOre, "&aMaterials"), "&7Browse material skins",
-                p -> openSkinPack(context, p, "&8Materials", materialCostumes, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(edmond, "&aSpecial"), "&7Browse special skins",
-                p -> openSkinPack(context, p, "&8Special", special, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(boxerSteve, "&aDefault"), "&7Legacy Console\n&7Released July 13, 2012",
-                p -> openSkinPack(context, p, "&8Default", skinPackDefault, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(fidget, "&aSummer of Arcade"), "&7Legacy Console",
-                p -> openSkinPack(context, p, "&8Summer of Arcade", summerOfArcade, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(knightTemplar, "&aSkin Pack One"), "&7Legacy Console",
-                p -> openSkinPack(context, p, "&8Skin Pack One", skinPackOne, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(redKnight, "&aSkin Pack Two"), "&7Legacy Console",
-                p -> openSkinPack(context, p, "&8Skin Pack Two", skinPackTwo, returnToPacks));
-        selectMenu.addButton(ChatUtils.makeHeadLabel(gift, "&aOur Gift to You"), "&7Bedrock Marketplace &8| &757Digital",
-                p -> openSkinPack(context, p, "&8Our Gift to You", ourGiftToYou, returnToPacks));
+        // Search all catalog skins
+        if (totalSkins > 0) {
+            selectMenu.addButton(
+                    ChatUtils.makeLabel(Material.COMPASS, "&3Search Skins"),
+                    "&7Search all catalog skins by name, creator, edition, or tag",
+                    p -> openSearchDialog(context, p, returnToRoot)
+            );
+        }
 
+        // Dynamic root collections from API
+        for (PluginCollection root : roots) {
+            String coverTex = catalog.resolveCoverTexture(root);
+            Component label = coverTex != null
+                    ? ChatUtils.makeHeadLabel(coverTex, "&a" + root.name())
+                    : ChatUtils.makeLabel(Material.PLAYER_HEAD, "&a" + root.name());
+
+            selectMenu.addButton(
+                    label,
+                    buildCollectionTooltip(catalog, root),
+                    p -> openCollection(context, p, root, returnToRoot)
+            );
+        }
+
+        // Character Skins (unified with /char)
         Component yourCharsIcon = !yourChars.isEmpty()
                 ? ChatUtils.makeHeadLabel(yourChars.getFirst().getSkinValue(), "&aYour Characters &7(" + yourChars.size() + ")")
                 : ChatUtils.makeLabel(Material.PLAYER_HEAD, "&aYour Characters &7(0)");
@@ -112,7 +110,7 @@ public class SelectSCmd extends DruskPlayerSubCommand {
                         "&7You haven't saved any characters yet. Use &f/char &7to save your current skin!",
                         yourChars,
                         false,
-                        returnToPacks
+                        returnToRoot
                 )
         );
 
@@ -126,11 +124,279 @@ public class SelectSCmd extends DruskPlayerSubCommand {
                         "&7No community characters with skins have been published yet.",
                         communityChars,
                         true,
-                        returnToPacks
+                        returnToRoot
                 )
         );
 
         selectMenu.open(player);
+    }
+
+    private static void openCollection(@NotNull DruskContext context,
+                                       @NotNull Player player,
+                                       @NotNull PluginCollection collection,
+                                       @NotNull Consumer<Player> parentAction) {
+        SkinCatalogService catalog = context.getSkinCatalogService();
+        List<PluginCollection> children = catalog.getChildCollections(collection);
+        List<PluginSkin> skins = catalog.getSkinsInCollection(collection);
+        String header = buildCollectionHeader(catalog, collection);
+
+        // Leaf collection -> open paginated skin list directly with pack metadata header
+        if (children.isEmpty()) {
+            openSkinList(context, player, "&8" + collection.name(), header, skins, parentAction);
+            return;
+        }
+
+        // Category / parent collection -> show full metadata header + child packs
+        VexelButtonDialog menu = new VexelButtonDialog("&8" + collection.name())
+                .addMessage(header)
+                .setColumns(2)
+                .setParent(parentAction);
+
+        Consumer<Player> returnHere = p -> openCollection(context, p, collection, parentAction);
+
+        if (!skins.isEmpty()) {
+            menu.addButton(
+                    ChatUtils.makeLabel(Material.BOOK, "&3All Skins &7(" + skins.size() + ")"),
+                    "&7Browse all skins directly in " + collection.name(),
+                    p -> openSkinList(context, p, "&8" + collection.name(), header, skins, returnHere)
+            );
+        }
+
+        for (PluginCollection child : children) {
+            String coverTex = catalog.resolveCoverTexture(child);
+            Component label = coverTex != null
+                    ? ChatUtils.makeHeadLabel(coverTex, "&a" + child.name())
+                    : ChatUtils.makeLabel(Material.PLAYER_HEAD, "&a" + child.name());
+
+            menu.addButton(
+                    label,
+                    buildCollectionTooltip(catalog, child),
+                    p -> openCollection(context, p, child, returnHere)
+            );
+        }
+
+        menu.open(player);
+    }
+
+    private static void openSearchDialog(@NotNull DruskContext context,
+                                         @NotNull Player player,
+                                         @NotNull Consumer<Player> parentAction) {
+        new VexelInputDialog("&8Search Skin Catalog")
+                .addMessage("&7Search by skin name, creator, character, edition, or tag.")
+                .setParent(parentAction)
+                .addInput(DialogInput.text("query", TextUtils.mm("<dark_aqua>Search Query</dark_aqua>"))
+                        .initial("")
+                        .maxLength(40)
+                        .width(220)
+                        .build())
+                .onConfirm(dialogCtx -> {
+                    String raw = dialogCtx.getInputText("query");
+                    String query = raw != null ? raw.trim() : "";
+                    if (query.isEmpty()) {
+                        parentAction.accept(player);
+                        return;
+                    }
+                    List<PluginSkin> results = context.getSkinCatalogService().searchSkins(query);
+                    String header = "&7Found &3" + results.size() + " &7skin(s) matching &f\"" + query + "\"&7.";
+                    openSkinList(
+                            context,
+                            player,
+                            "&8Search » \"" + query + "\"",
+                            header,
+                            results,
+                            p -> openSearchDialog(context, p, parentAction)
+                    );
+                })
+                .open(player);
+    }
+
+    private static void openSkinList(@NotNull DruskContext context,
+                                     @NotNull Player player,
+                                     @NotNull String title,
+                                     @Nullable String headerMessage,
+                                     @NotNull List<PluginSkin> skins,
+                                     @NotNull Consumer<Player> parentAction) {
+        VexelPaginatedDialog<PluginSkin> dialog = new VexelPaginatedDialog<>(context.getDrusk(), title, skins)
+                .setEmptyMessage("&7No skins found.")
+                .setParent(parentAction)
+                .setColumns(2)
+                .setItemsPerPage(50)
+                .setRenderer(skin -> {
+                    boolean hasVariants = !skin.safeVariants().isEmpty();
+                    String suffix = hasVariants ? " &7(+" + skin.safeVariants().size() + ")" : "";
+                    return VexelPaginatedDialog.ButtonEntry.of(
+                            ChatUtils.makeHeadLabel(skin.value(), "&a" + skin.name() + suffix),
+                            buildSkinTooltip(skin, hasVariants),
+                            p -> {
+                                if (hasVariants) {
+                                    openVariantPicker(context, p, skin,
+                                            pp -> openSkinList(context, pp, title, headerMessage, skins, parentAction));
+                                } else {
+                                    applyCatalogSkin(context, p, skin);
+                                }
+                            }
+                    );
+                });
+
+        if (headerMessage != null && !headerMessage.isBlank()) {
+            dialog.addMessage(headerMessage);
+        }
+
+        dialog.open(player);
+    }
+
+    private static void openVariantPicker(@NotNull DruskContext context,
+                                          @NotNull Player player,
+                                          @NotNull PluginSkin baseSkin,
+                                          @NotNull Consumer<Player> parentAction) {
+        SkinCatalogService catalog = context.getSkinCatalogService();
+        List<PluginSkin> family = new ArrayList<>();
+        family.add(baseSkin);
+        for (String vid : baseSkin.safeVariants()) {
+            catalog.getSkin(vid).filter(PluginSkin::isActive).filter(PluginSkin::hasValidSignature).ifPresent(family::add);
+        }
+
+        VexelButtonDialog dialog = new VexelButtonDialog("&8Variants » " + baseSkin.name())
+                .addMessage("&7Select which variant of &3" + baseSkin.name() + " &7to wear.")
+                .setColumns(2)
+                .setParent(parentAction);
+
+        for (PluginSkin variant : family) {
+            String variantTitle = variant.variantLabel() != null
+                    ? variant.variantLabel()
+                    : (Objects.equals(variant.id(), baseSkin.id()) ? "Default" : variant.name());
+
+            dialog.addButton(
+                    ChatUtils.makeHeadLabel(variant.value(), "&a" + variantTitle),
+                    buildSkinTooltip(variant, false),
+                    p -> applyCatalogSkin(context, p, variant)
+            );
+        }
+
+        dialog.open(player);
+    }
+
+    private static void applyCatalogSkin(@NotNull DruskContext context,
+                                         @NotNull Player player,
+                                         @NotNull PluginSkin skin) {
+        if (!skin.hasValidSignature()) {
+            TextUtils.send(player, "<red>This skin does not have a valid Mojang signature.</red>");
+            return;
+        }
+        PlayerUtils.setSkin(player, skin.value(), skin.signature());
+        context.getCharacterService().saveActiveSkin(player.getUniqueId(), skin.value(), skin.signature());
+
+        Component msg = TextUtils.mm(
+                "<gray>Now wearing skin <light_purple><name></light_purple></gray>",
+                Placeholder.unparsed("name", skin.name())
+        );
+
+        if (skin.creditSummary() != null && !skin.creditSummary().isBlank()) {
+            msg = msg.append(TextUtils.mm(" <dark_gray>(" + skin.creditSummary() + ")</dark_gray>"));
+        }
+
+        if (skin.originUrl() != null && !skin.originUrl().isBlank()) {
+            Component sourceLink = TextUtils.mm(" <dark_aqua>[Source ↗]</dark_aqua>")
+                    .hoverEvent(HoverEvent.showText(TextUtils.mm("<gray>Open original skin page</gray>")))
+                    .clickEvent(ClickEvent.openUrl(skin.originUrl()));
+            msg = msg.append(sourceLink);
+        }
+
+        player.sendMessage(msg);
+    }
+
+    private static @NotNull String buildCollectionHeader(@NotNull SkinCatalogService catalog,
+                                                         @NotNull PluginCollection col) {
+        StringBuilder sb = new StringBuilder();
+        if (col.description() != null && !col.description().isBlank()) {
+            sb.append("&7").append(col.description()).append("\n");
+        }
+
+        List<String> metaParts = new ArrayList<>();
+        if (col.creditSummary() != null && !col.creditSummary().isBlank()) {
+            metaParts.add("&3" + col.creditSummary());
+        }
+        if (col.edition() != null && !col.edition().isBlank()) {
+            metaParts.add("&7Edition: &f" + formatEdition(col.edition()));
+        }
+        if (col.releaseDate() != null && !col.releaseDate().isBlank()) {
+            metaParts.add("&7Released: &f" + col.releaseDate());
+        }
+
+        int childCount = col.safeChildren().size();
+        int skinCount = catalog.getSkinsInCollection(col).size();
+        if (childCount > 0) {
+            metaParts.add("&3" + childCount + " &7" + (childCount == 1 ? "pack" : "packs"));
+        }
+        if (skinCount > 0) {
+            metaParts.add("&3" + skinCount + " &7" + (skinCount == 1 ? "skin" : "skins"));
+        }
+
+        if (!metaParts.isEmpty()) {
+            sb.append(String.join(" &8| ", metaParts));
+        }
+
+        if (sb.isEmpty()) {
+            return "&7Browse skins in &3" + col.name() + "&7.";
+        }
+        return sb.toString();
+    }
+
+    private static @NotNull String buildCollectionTooltip(@NotNull SkinCatalogService catalog,
+                                                          @NotNull PluginCollection col) {
+        StringBuilder sb = new StringBuilder();
+        if (col.description() != null && !col.description().isBlank()) {
+            sb.append("&7").append(col.description()).append("\n");
+        }
+        if (col.creditSummary() != null && !col.creditSummary().isBlank()) {
+            sb.append("&3").append(col.creditSummary()).append("\n");
+        }
+        if (col.edition() != null && !col.edition().isBlank()) {
+            sb.append("&7Edition: &f").append(formatEdition(col.edition())).append("\n");
+        }
+        if (col.releaseDate() != null && !col.releaseDate().isBlank()) {
+            sb.append("&7Released: &f").append(col.releaseDate()).append("\n");
+        }
+        int childCount = col.safeChildren().size();
+        int skinCount = catalog.getSkinsInCollection(col).size();
+        if (childCount > 0) {
+            sb.append("&7Packs: &3").append(childCount);
+            if (skinCount > 0) sb.append(" &8| &7Skins: &3").append(skinCount);
+            sb.append("\n");
+        } else {
+            sb.append("&7Skins: &3").append(skinCount).append("\n");
+        }
+        sb.append("\n&3➤ &7Click to browse");
+        return sb.toString();
+    }
+
+    private static @NotNull String buildSkinTooltip(@NotNull PluginSkin skin, boolean hasVariants) {
+        StringBuilder sb = new StringBuilder();
+        if (skin.creditSummary() != null && !skin.creditSummary().isBlank()) {
+            sb.append("&3").append(skin.creditSummary()).append("\n");
+        }
+        if (skin.model() != null && !skin.model().isBlank()) {
+            sb.append("&7Model: &f").append(skin.model()).append("\n");
+        }
+        if (skin.edition() != null && !skin.edition().isBlank()) {
+            sb.append("&7Edition: &f").append(formatEdition(skin.edition())).append("\n");
+        }
+        if (!sb.isEmpty()) {
+            sb.append("\n");
+        }
+        sb.append(hasVariants ? "&3➤ &7Click to choose variant" : "&3➤ &7Click to apply skin");
+        return sb.toString();
+    }
+
+    private static @NotNull String formatEdition(@NotNull String raw) {
+        String[] words = raw.replace('_', ' ').split(" ");
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < words.length; i++) {
+            if (words[i].isEmpty()) continue;
+            if (i > 0) out.append(' ');
+            out.append(java.lang.Character.toUpperCase(words[i].charAt(0)));
+        }
+        return out.toString();
     }
 
     private static void openCharacterSkinPack(@NotNull DruskContext context,
@@ -166,50 +432,5 @@ public class SelectSCmd extends DruskPlayerSubCommand {
                     );
                 })
                 .open(player);
-    }
-
-    private static void openSkinPack(@NotNull DruskContext context,
-                                     @NotNull Player player,
-                                     @NotNull String title,
-                                     @NotNull List<DruskCostume> costumes,
-                                     @NotNull Consumer<Player> parentAction) {
-        new VexelPaginatedDialog<>(context.getDrusk(), title, costumes)
-                .setEmptyMessage("&7No skins found in this pack.")
-                .setParent(parentAction)
-                .setColumns(2)
-                .setItemsPerPage(50)
-                .setRenderer(costume -> {
-                    String tooltip = (costume.hasDescription() ? costume.getDescription() + "\n\n" : "")
-                            + "&7Click to apply skin";
-                    return VexelPaginatedDialog.ButtonEntry.of(
-                            ChatUtils.makeHeadLabel(costume.getValue(), "&a" + costume.getName()),
-                            tooltip,
-                            p -> {
-                                PlayerUtils.setSkin(p, costume.getValue(), costume.getSignature());
-                                context.getCharacterService().saveActiveSkin(p.getUniqueId(), costume.getValue(), costume.getSignature());
-                                TextUtils.send(p,
-                                        "<gray>Now wearing skin <light_purple><name></light_purple></gray>",
-                                        Placeholder.unparsed("name", costume.getName()));
-                            }
-                    );
-                })
-                .open(player);
-    }
-
-    private static List<DruskCostume> readCostumes(@Nullable Section category, @NotNull String route) {
-        if (category == null) {
-            return List.of();
-        }
-        List<?> raw = category.getList(route);
-        List<DruskCostume> result = new ArrayList<>();
-        if (raw == null) {
-            return result;
-        }
-        for (Object obj : raw) {
-            if (obj instanceof DruskCostume costume) {
-                result.add(costume);
-            }
-        }
-        return result;
     }
 }

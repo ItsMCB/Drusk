@@ -1,11 +1,9 @@
 package me.itsmcb.drusk.core.service;
 
-import libs.dev.dejvokep.boostedyaml.block.implementation.Section;
 import me.itsmcb.drusk.Drusk;
 import me.itsmcb.drusk.core.database.DruskDatabaseService;
 import me.itsmcb.drusk.features.character.Character;
 import me.itsmcb.drusk.features.character.CharacterType;
-import me.itsmcb.drusk.features.skin.DruskCostume;
 import me.itsmcb.vexelcore.bukkit.VexelCoreBukkitAPI;
 import me.itsmcb.vexelcore.bukkit.api.cache.CachedPlayerV2;
 import me.itsmcb.vexelcore.bukkit.api.cache.PlayerSkinData;
@@ -239,24 +237,16 @@ public class CharacterService {
         costumeUrlLabels.clear();
         decodedSkinUrlCache.clear();
 
-        Section category = instance.getCostumes().get().getSection("category");
-        if (category == null) {
-            return;
-        }
-        for (Object keyObj : category.getKeys()) {
-            List<?> raw = category.getList(keyObj.toString());
-            if (raw == null) {
+        SkinCatalogService catalogService = instance.getContext().getSkinCatalogService();
+        for (SkinCatalogService.PluginSkin skin : catalogService.getAllSkins()) {
+            if (skin.value() == null || skin.value().isBlank()) {
                 continue;
             }
-            for (Object item : raw) {
-                if (item instanceof DruskCostume costume && costume.getValue() != null) {
-                    String label = costume.getName() + " (Costume)";
-                    costumeValueLabels.putIfAbsent(costume.getValue(), label);
-                    String url = resolveSkinUrlString(costume.getValue(), costume.getSignature());
-                    if (!url.isEmpty()) {
-                        costumeUrlLabels.putIfAbsent(url, label);
-                    }
-                }
+            String label = skin.name() + " (Catalog)";
+            costumeValueLabels.putIfAbsent(skin.value(), label);
+            String url = resolveSkinUrlString(skin.value(), skin.signature());
+            if (!url.isEmpty()) {
+                costumeUrlLabels.putIfAbsent(url, label);
             }
         }
     }
@@ -872,7 +862,7 @@ public class CharacterService {
      * Identifies what skin the player is currently wearing by checking:
      * 1. Their own saved characters
      * 2. Published community characters (never leaks other players' private characters)
-     * 3. Built-in costumes (precomputed index)
+     * 3. Catalog skins (precomputed index from SkinCatalogService)
      * 4. Own default / online players / already-cached Mojang players
      */
     public @NotNull String identifySkinLabel(@NotNull Player player) {
@@ -903,7 +893,7 @@ public class CharacterService {
             }
         }
 
-        // 3. Precomputed built-in / saved costumes
+        // 3. Precomputed catalog skins
         if (currentValue != null) {
             String byValue = costumeValueLabels.get(currentValue);
             if (byValue != null) {

@@ -12,7 +12,7 @@
 
 # The following lines with hashtags are comments designed to help you understand the options in this configuration file
 
-file-version: 4
+file-version: 5
 
 tab:
   enabled: false
@@ -69,6 +69,9 @@ events:
     enabled: false
     # Leave empty to disable default message
     message: "&e%player_name% got rekt"
+
+skins:
+  api-url: "https://play.libregalaxy.org/api/skins/plugin.json"
 
 logging:
   enabled: false

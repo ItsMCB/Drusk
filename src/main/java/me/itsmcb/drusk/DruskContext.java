@@ -5,6 +5,7 @@ import me.itsmcb.drusk.core.service.BackService;
 import me.itsmcb.drusk.core.service.CharacterService;
 import me.itsmcb.drusk.core.service.FireworkService;
 import me.itsmcb.drusk.core.service.NicknameService;
+import me.itsmcb.drusk.core.service.SkinCatalogService;
 import me.itsmcb.drusk.core.service.SpawnService;
 import me.itsmcb.drusk.core.service.TextService;
 import me.itsmcb.drusk.features.teleport.TeleportRequestManager;
@@ -31,10 +32,6 @@ public class DruskContext extends AbstractVexelContext {
         return drusk.getMainConfig();
     }
 
-    public @NotNull BoostedConfig getCostumes() {
-        return drusk.getCostumes();
-    }
-
     public boolean isFeatureEnabled(@Nullable String configRoute) {
         if (configRoute == null || configRoute.isBlank()) {
             return true;
@@ -52,6 +49,10 @@ public class DruskContext extends AbstractVexelContext {
 
     public @NotNull TeleportRequestManager getTeleportRequestManager() {
         return requireService(TeleportRequestManager.class);
+    }
+
+    public @NotNull SkinCatalogService getSkinCatalogService() {
+        return requireService(SkinCatalogService.class);
     }
 
     public @NotNull NicknameService getNicknameService() {
